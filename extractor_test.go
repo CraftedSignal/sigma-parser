@@ -69,6 +69,20 @@ func TestExtractConditionsRejectsEmptyFieldNames(t *testing.T) {
 	}
 }
 
+func TestExtractConditionsAcceptsKeywordAllModifier(t *testing.T) {
+	rule := `detection:
+  selection:
+    '|all':
+      - first keyword
+      - second keyword
+  condition: selection
+`
+	result := ExtractConditions(rule)
+	if len(result.Errors) != 0 || result.Expression == nil || result.Expression.Kind != ExpressionAnd || len(result.Expression.Children) != 2 {
+		t.Fatalf("expected a two-term keyword AND expression, got %+v", result)
+	}
+}
+
 func TestExtractConditionsRejectsEmptyAggregationExpression(t *testing.T) {
 	rule := `title: Empty aggregation
 detection:

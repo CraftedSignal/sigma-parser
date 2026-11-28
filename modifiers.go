@@ -72,7 +72,8 @@ func parseFieldSpec(fieldWithMods string, budgets ...*parseBudget) (fieldSpec, [
 	spec := fieldSpec{field: parts[0], budget: b}
 	var errs []string
 	fail := func(format string, args ...any) { errs = append(errs, b.formatError(format, args...)) }
-	if fieldWithMods != "" && spec.field == "" {
+	keywordAll := len(parts) == 2 && parts[0] == "" && strings.EqualFold(parts[1], "all")
+	if fieldWithMods != "" && spec.field == "" && !keywordAll {
 		fail("field name cannot be empty")
 	}
 	for index, raw := range parts[1:] {
