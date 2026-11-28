@@ -83,6 +83,18 @@ func TestExtractConditionsAcceptsKeywordAllModifier(t *testing.T) {
 	}
 }
 
+func TestExtractConditionsAcceptsKeywordRegexModifier(t *testing.T) {
+	rule := `detection:
+  selection:
+    '|re|i': '\bHKTL\b'
+  condition: selection
+`
+	result := ExtractConditions(rule)
+	if len(result.Errors) != 0 || len(result.Conditions) != 1 || result.Conditions[0].Operator != "matches" || result.Conditions[0].Value != `\bHKTL\b` || result.Conditions[0].CaseSensitive {
+		t.Fatalf("expected a case-insensitive keyword regex, got %+v", result)
+	}
+}
+
 func TestExtractConditionsRejectsEmptyAggregationExpression(t *testing.T) {
 	rule := `title: Empty aggregation
 detection:

@@ -41,6 +41,29 @@ var valueTransforms = map[string]bool{
 	"windash": true, "base64": true, "base64offset": true, "utf16le": true, "utf16be": true, "utf16": true,
 }
 
+func isKeywordModifierChain(parts []string) bool {
+	if len(parts) < 2 || parts[0] != "" {
+		return false
+	}
+	switch strings.ToLower(parts[1]) {
+	case "all":
+		return len(parts) == 2
+	case "re":
+		for _, raw := range parts[2:] {
+			modifier := strings.ToLower(raw)
+			if alias, ok := modifierAliases[modifier]; ok {
+				modifier = alias
+			}
+			if modifier != "i" && modifier != "m" && modifier != "s" && modifier != "all" {
+				return false
+			}
+		}
+		return true
+	default:
+		return false
+	}
+}
+
 // fieldSpec is a detection field with its modifier chain interpreted.
 type fieldSpec struct {
 	budget    *parseBudget
@@ -72,8 +95,7 @@ func parseFieldSpec(fieldWithMods string, budgets ...*parseBudget) (fieldSpec, [
 	spec := fieldSpec{field: parts[0], budget: b}
 	var errs []string
 	fail := func(format string, args ...any) { errs = append(errs, b.formatError(format, args...)) }
-	keywordAll := len(parts) == 2 && parts[0] == "" && strings.EqualFold(parts[1], "all")
-	if fieldWithMods != "" && spec.field == "" && !keywordAll {
+	if fieldWithMods != "" && spec.field == "" && !isKeywordModifierChain(parts) {
 		fail("field name cannot be empty")
 	}
 	for index, raw := range parts[1:] {
