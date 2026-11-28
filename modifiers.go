@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 	"net"
 	"strconv"
@@ -40,6 +41,29 @@ var valueTransforms = map[string]bool{
 	"windash": true, "base64": true, "base64offset": true, "utf16le": true, "utf16be": true, "utf16": true,
 }
 
+func isKeywordModifierChain(parts []string) bool {
+	if len(parts) < 2 || parts[0] != "" {
+		return false
+	}
+	switch strings.ToLower(parts[1]) {
+	case "all":
+		return len(parts) == 2
+	case "re":
+		for _, raw := range parts[2:] {
+			modifier := strings.ToLower(raw)
+			if alias, ok := modifierAliases[modifier]; ok {
+				modifier = alias
+			}
+			if modifier != "i" && modifier != "m" && modifier != "s" && modifier != "all" {
+				return false
+			}
+		}
+		return true
+	default:
+		return false
+	}
+}
+
 // fieldSpec is a detection field with its modifier chain interpreted.
 type fieldSpec struct {
 	budget    *parseBudget
@@ -71,6 +95,9 @@ func parseFieldSpec(fieldWithMods string, budgets ...*parseBudget) (fieldSpec, [
 	spec := fieldSpec{field: parts[0], budget: b}
 	var errs []string
 	fail := func(format string, args ...any) { errs = append(errs, b.formatError(format, args...)) }
+	if fieldWithMods != "" && spec.field == "" && !isKeywordModifierChain(parts) {
+		fail("field name cannot be empty")
+	}
 	for index, raw := range parts[1:] {
 		b.step(1)
 		modifier := strings.ToLower(raw)
@@ -557,8 +584,8 @@ func isNumber(value any) bool {
 	case numberScalar, int, int64, uint64, float64, *big.Int:
 		return true
 	case string:
-		_, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
-		return err == nil
+		number, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+		return err == nil && !math.IsInf(number, 0) && !math.IsNaN(number)
 	}
 	return false
 }
