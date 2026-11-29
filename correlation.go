@@ -252,8 +252,20 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 		}
 	}
 
-	c.Field = documentString(section, "field", b)
 	fieldListRejected := false
+	readField := func(raw any, label string) {
+		field, valid := raw.(string)
+		if !valid || field == "" {
+			fieldListRejected = true
+			fail("%s must be a non-empty string", label)
+			return
+		}
+		b.output(len(field))
+		c.Field = field
+	}
+	if raw, present := section.get("field"); present {
+		readField(raw, "field")
+	}
 	if raw, ok := section.get("condition"); ok {
 		condition, isMap := raw.(orderedMap)
 		if !isMap {
@@ -283,7 +295,7 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 					}
 					continue
 				}
-				c.Field = b.formatValue(entry.value)
+				readField(entry.value, "condition.field")
 				continue
 			}
 			if !slices.Contains(correlationOperators, entry.key) {
