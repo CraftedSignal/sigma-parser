@@ -1,0 +1,11 @@
+# Runtime dependencies for the pinned pySigma source checkout; local opt-in only.
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.20
+Jinja2==3.1.6
+MarkupSafe==3.0.4
+packaging==26.4
+pyparsing==3.3.3
+PyYAML==6.0.4
+requests==2.34.2
+urllib3==2.8.0

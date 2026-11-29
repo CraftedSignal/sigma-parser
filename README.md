@@ -315,3 +315,9 @@ AGPL-3.0 - see [LICENSE](LICENSE) for details.
 - [kql-parser](https://github.com/craftedsignal/kql-parser) - Kusto Query Language parser
 - [leql-parser](https://github.com/craftedsignal/leql-parser) - Rapid7 LEQL parser
 - [CraftedSignal](https://craftedsignal.com) - Detection engineering platform
+
+## Optional reference differential testing
+
+The [pinned local pySigma harness](testdata/differential/README.md) compares
+correlation generation outputs across a bounded shared-reference matrix. It skips
+in normal Go tests and introduces no mandatory Python or network dependency.
