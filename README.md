@@ -160,8 +160,10 @@ requires an authored nonempty list, including a singleton list; duplicate
 removal does not change that rule. Field references reject unescaped wildcard
 patterns and resolve escaped literal `*`, `?`, and backslashes. Empty
 selections, empty field-value lists, and null elements in field-value lists
-produce diagnostics in `Errors`. Invalid ordinary entries can leave other
-valid entries in a partial result, so callers should check `Errors`.
+produce diagnostics in `Errors`. Position modifiers (`contains`, `startswith`,
+and `endswith`) cannot follow a time modifier, whose result is numeric.
+Invalid ordinary entries can leave other valid entries in a partial result,
+so callers should check `Errors`.
 
 ## Resource bounds and cancellation
 
