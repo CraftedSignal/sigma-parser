@@ -158,6 +158,14 @@ and `Value` remains `false`; explicit `Field|exists: false` has the same legacy
 fields with `NullTest == false`. The parser does not choose target-specific
 null matching behavior. An empty string remains an ordinary equality value.
 
+An authored Boolean equality such as `Flag: false` carries `BoolValue` as the
+string `"false"` (or `"true"`); this is authoritative over the legacy
+`Value`. A quoted `'false'` has no `BoolValue` and remains a string. The JSON
+field is `bool_value` and is omitted when Boolean provenance is absent. Boolean
+values consumed by keyword searches, `exists`, or string modifiers retain their
+existing text or operator semantics. Consumers must use this metadata to
+distinguish Boolean equality from string equality.
+
 Modifier input is checked before scalar conversion. `exists` takes a YAML
 Boolean and requires a field; regex, CIDR, field references, `expand`, and
 string transformations take authored strings. Generic `contains`,
@@ -226,7 +234,8 @@ builds its initial YAML node tree under the input cap.
 type Condition struct {
     Field        string   // Field name (empty for keywords)
     Operator     string   // "=", "contains", "startswith", "endswith", "matches", "cidrmatch", etc.
-    Value        string   // The condition value
+    Value        string   // The legacy condition value
+    BoolValue    string   // "true" or "false" for authored Boolean equality
     NullTest     bool     // Authoritative symbolic Sigma null test
     Negated      bool     // True if condition is negated (NOT)
     LogicalOp    string   // "AND" or "OR" connecting to previous condition

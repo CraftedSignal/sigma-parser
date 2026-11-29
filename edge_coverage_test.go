@@ -211,8 +211,8 @@ func TestDetectionResolutionEdgeBranches(t *testing.T) {
 			t.Fatalf("value %#v should match as %q, got %+v", value, want, leaves)
 		}
 	}
-	if values := conditionValues(expressionLeaves(mustFieldExpression(t, "Field", []any{"a", 2, true}))[0]); strings.Join(values, ",") != "a,2,true" {
-		t.Fatalf("expected mixed list values, got %v", values)
+	if leaves := expressionLeaves(mustFieldExpression(t, "Field", []any{"a", 2, true})); len(leaves) != 2 || strings.Join(conditionValues(leaves[0]), ",") != "a,2" || leaves[1].Value != "true" || leaves[1].BoolValue != "true" {
+		t.Fatalf("expected mixed list values and typed Boolean, got %+v", leaves)
 	}
 
 	mapExpr, _, errs := resolveFieldMap(orderedMap{{key: "A", value: "1"}, {key: "B", value: "2"}})
