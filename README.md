@@ -290,3 +290,8 @@ AGPL-3.0 - see [LICENSE](LICENSE) for details.
 - [kql-parser](https://github.com/craftedsignal/kql-parser) - Kusto Query Language parser
 - [leql-parser](https://github.com/craftedsignal/leql-parser) - Rapid7 LEQL parser
 - [CraftedSignal](https://craftedsignal.com) - Detection engineering platform
+
+Correlation `generate` accepts a YAML Boolean at either the document level or
+inside `correlation`. A true value in either location also emits referenced
+rules independently. Non-Boolean values produce an error instead of silently
+behaving as false; omitted or null values retain the default false behavior.
