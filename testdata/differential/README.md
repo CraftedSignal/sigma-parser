@@ -1,0 +1,62 @@
+# Optional pinned pySigma differential checks
+
+Normal `go test ./...` skips `TestPySigmaCorrelationGenerateDifferential` before
+starting any subprocess. It does not need Python, a checkout, or network access.
+The existing mandatory CI remains unchanged.
+
+The optional test compares actual `ExtractFile` results with pySigma's
+`SigmaCollection.get_output_rules()`, rather than a second set of handwritten
+expected outputs. Its 330 bounded cases cover explicit/default generate flags,
+detection and correlation targets, chains, shared references, references by ID
+and name, and every document permutation. It compares sorted independent
+rule/correlation names and the complete detection inventory. Unit tests separately
+protect document output order, pointer identity, and parser-specific APIs.
+
+## One-time local setup
+
+Use Python 3.11 or newer and the repository's normal Go toolchain. These explicit
+setup commands require network access; the test itself does not.
+
+```sh
+git clone https://github.com/SigmaHQ/pySigma.git /tmp/sigma-pysigma-reference
+git -C /tmp/sigma-pysigma-reference checkout --detach 2b8f7ede906e3037c98c8b2e4b850c5a98d900a3
+python3 -m venv /tmp/sigma-pysigma-venv
+/tmp/sigma-pysigma-venv/bin/python -m pip install -r testdata/differential/requirements.txt
+```
+
+The dependency file pins the runtime imports needed for this bounded collection
+comparison. It does not install pySigma's optional backends or all development
+extras. pySigma is loaded from the pinned source checkout, not from PyPI.
+
+## Run
+
+From the Go repository root:
+
+```sh
+SIGMA_PYSIGMA_PYTHON=/tmp/sigma-pysigma-venv/bin/python \
+SIGMA_PYSIGMA_PATH=/tmp/sigma-pysigma-reference \
+GOWORK=off go test ./... -run '^TestPySigmaCorrelationGenerateDifferential$' -count=1
+```
+
+Both variables are required once either is explicitly set. A wrong revision,
+modified/untracked `sigma/` source, missing dependency, mismatched dependency
+version, failed reference parse, or mismatched Go output fails the test; it never
+silently skips a configured oracle. The invocation has a 30-second deadline,
+1 MiB input/output limits, and at most 512 cases. Git identity checks are local
+and individually time-bounded. No dependencies are installed by the test.
+
+## Scope and upgrades
+
+This is a differential check of the shared `correlation.generate` output-selection
+contract, including pySigma's monotonic false-wins policy for shared targets.
+Generation applies to direct references and does not recursively enable a
+child's references. It is not a general Sigma evaluator or backend query oracle.
+Known parser extensions (document-level `generate`) and malformed-input handling
+are intentionally outside the overlap. This test compares normalized output
+identity, not serialized object topology or pySigma's internal sort order.
+
+To change the reference, review the upstream behavior first, update the revision
+in `pysigma_reference.py`, these setup instructions, and dependency pins together,
+then rerun the matrix. Never automatically follow upstream main in mandatory CI.
+When adding a semantic area, define its shared observable contract and add a
+small bounded fixture family rather than comparing opaque serialized ASTs.
