@@ -316,6 +316,7 @@ func cloneSemanticConditions(conditions []Condition, budgets ...*parseBudget) []
 func cloneSemanticCondition(condition Condition) Condition {
 	condition.Alternatives = cloneSemanticStrings(condition.Alternatives)
 	condition.BinaryValue = cloneBinaryOperand(condition.BinaryValue)
+	condition.WildcardValue = cloneWildcardOperand(condition.WildcardValue)
 	return condition
 }
 

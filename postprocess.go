@@ -64,6 +64,8 @@ type conditionIdentity struct {
 	Field, Operator, ValueReference, DatePart, SourceField, NumberText, BoolValue      string
 	Negated, CaseSensitive, Multiline, DotAll, RequiresExpansion, IsComputed, NullTest bool
 	BinaryData, BinaryOperator, BinaryTransforms                                       string
+	WildcardIdentity                                                                   string
+	HasWildcard                                                                        bool
 	HasBinary                                                                          bool
 	PipeStage                                                                          int
 }
@@ -134,6 +136,10 @@ type conditionKey struct {
 func conditionDedupKey(cond Condition, budgets ...*parseBudget) conditionKey {
 	b := budgetFrom(budgets)
 	metadata := metadataIdentity(cond)
+	if cond.WildcardValue != nil {
+		metadata.HasWildcard = true
+		metadata.WildcardIdentity = wildcardIdentity(cond.WildcardValue, b)
+	}
 	if cond.BinaryValue != nil {
 		b.step(len(cond.BinaryValue.Base64) + len(cond.BinaryValue.Operator) + len(cond.BinaryValue.Transforms))
 	}
@@ -149,7 +155,7 @@ func conditionDedupKey(cond Condition, budgets ...*parseBudget) conditionKey {
 		alternatives.WriteString(value)
 	}
 	value := cond.Value
-	if cond.NumberText != "" || cond.BinaryValue != nil {
+	if cond.NumberText != "" || cond.BinaryValue != nil || cond.WildcardValue != nil {
 		value = ""
 	} // exact numeric magnitude owns operand identity
 	return conditionKey{Metadata: metadata, Value: value, Alternatives: alternatives.String()}

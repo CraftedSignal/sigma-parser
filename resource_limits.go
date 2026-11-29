@@ -112,6 +112,13 @@ func (b *parseBudget) copyCondition(c Condition) {
 		b.step(len(c.BinaryValue.Base64) + len(c.BinaryValue.Transforms))
 		b.output(len(c.BinaryValue.Base64) + len(c.BinaryValue.Operator) + len(c.BinaryValue.Transforms))
 	}
+	if c.WildcardValue != nil {
+		b.node(1 + len(c.WildcardValue.Tokens))
+		for _, token := range c.WildcardValue.Tokens {
+			b.step(len(token.Kind) + len(token.Value) + 1)
+			b.output(len(token.Kind) + len(token.Value))
+		}
+	}
 	b.node(1 + len(c.Alternatives))
 	b.output(len(c.NumberText) + len(c.BoolValue) + len(c.Field) + len(c.Operator) + len(c.Value) + len(c.ValueReference) + len(c.SourceField))
 	for _, value := range c.Alternatives {

@@ -1,0 +1,6 @@
+[
+  {"pattern":"a?b","position":"","tokens":[{"kind":"literal","value":"a"},{"kind":"any"},{"kind":"literal","value":"b"}],"values":[["axb",true],["axb\n",false],["a\nb",true],["a\nb\n",false],["a\r\nb",false],["a🌍b",true]]},
+  {"pattern":"a\\?b","position":"","tokens":[{"kind":"literal","value":"a?b"}],"values":[["a?b",true],["a?b\n",false],["axb",false]]},
+  {"pattern":"a**?b","position":"","tokens":[{"kind":"literal","value":"a"},{"kind":"star"},{"kind":"star"},{"kind":"any"},{"kind":"literal","value":"b"}],"values":[["ab",false],["a\nb",true],["a\n\nb",true],["a\n\nb\n",false]]},
+  {"pattern":"🌍?🌙","position":"contains","tokens":[{"kind":"star"},{"kind":"literal","value":"🌍"},{"kind":"any"},{"kind":"literal","value":"🌙"},{"kind":"star"}],"values":[["x🌍界🌙\n",true],["🌍\n🌙",true],["🌍ab🌙",false]]}
+]
