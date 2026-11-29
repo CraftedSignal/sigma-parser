@@ -135,8 +135,13 @@ shape diagnostics. A scalar literal such as `'[User Workstation]'` remains a
 literal field name. These diagnostics use the existing string error API.
 
 Correlation `generate` accepts a YAML Boolean at either the document level or
-inside `correlation`. A true value in either location also emits referenced
-rules independently. Non-Boolean values produce an error instead of silently
+inside `correlation`. A true value in either location permits referenced
+rules to match independently, including referenced correlation rules. If any other
+correlation references the same rule with `generate: false` (the default), that
+rule remains suppressed as an independent output, matching pySigma. This replaces
+the previous behavior where any true parent exposed a shared detection rule.
+Generation applies to direct references; a child correlation controls generation of its own references.
+Non-Boolean values produce an error instead of silently
 behaving as false. Explicit nulls (including an empty `generate:`) are invalid;
 omitting the attribute retains the default false behavior.
 

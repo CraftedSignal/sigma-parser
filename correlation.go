@@ -39,7 +39,6 @@ type fileNode struct {
 	rule        *ParseResult
 	correlation *Correlation
 	refs        []string // the rules a correlation document references
-	referenced  bool
 }
 
 func (n *fileNode) key() string {
@@ -92,20 +91,29 @@ func extractFile(yamlContent string, budgets ...*parseBudget) *File {
 		return file
 	}
 
-	generated := map[*ParseResult]bool{}
+	suppressed := map[*ParseResult]bool{}
+	suppressedCorrelations := map[*Correlation]bool{}
 	for _, n := range nodes {
 		if n.correlation == nil {
 			continue
 		}
-		if !n.referenced {
-			file.Correlations = append(file.Correlations, n.correlation)
-		}
-		if n.correlation.Generate {
+		if !n.correlation.Generate {
 			for _, ref := range n.correlation.Rules {
 				if ref.Rule != nil {
-					generated[ref.Rule] = true
+					suppressed[ref.Rule] = true
+				}
+				if ref.Correlation != nil {
+					suppressedCorrelations[ref.Correlation] = true
 				}
 			}
+		}
+	}
+	// Match pySigma's monotonic disable_output: any parent with generate:false
+	// suppresses its direct targets, independently of document order and kind.
+	for _, n := range nodes {
+		b.step(1)
+		if n.correlation != nil && !suppressedCorrelations[n.correlation] {
+			file.Correlations = append(file.Correlations, n.correlation)
 		}
 	}
 	var ruleNodes []*fileNode
@@ -114,7 +122,7 @@ func extractFile(yamlContent string, budgets ...*parseBudget) *File {
 			continue
 		}
 		ruleNodes = append(ruleNodes, n)
-		if !n.referenced || generated[n.rule] {
+		if !suppressed[n.rule] {
 			file.Rules = append(file.Rules, n.rule)
 		}
 	}
@@ -388,7 +396,6 @@ func resolveReferences(nodes []*fileNode, budgets ...*parseBudget) []string {
 				continue
 			}
 			target := targets[0]
-			target.referenced = true
 			c.Rules = append(c.Rules, CorrelationRule{Name: target.key(), Rule: target.rule, Correlation: target.correlation})
 		}
 		var aliasErrs []string

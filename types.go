@@ -109,8 +109,9 @@ type File struct {
 	// Rules are the detection rules that match on their own: every rule of
 	// a plain file or collection, minus the rules only correlations use.
 	Rules []*ParseResult
-	// Correlations are the outermost correlations of the file; the rules and
-	// correlations they reference hang off them.
+	// Correlations match on their own: outermost correlations and directly
+	// referenced correlations not suppressed by a parent with generate:false.
+	// Their references hang off them.
 	Correlations []*Correlation
 	// Errors holds every problem in the file, including its rules' own
 	// parse errors.
@@ -170,7 +171,8 @@ type Correlation struct {
 	// comparison, or two for a range. Temporal correlations without
 	// conditions require all their rules.
 	Conditions []CorrelationCondition
-	// Generate reports that the referenced rules also match on their own.
+	// Generate permits independent output of direct references, unless another
+	// parent suppresses them with generate:false.
 	Generate bool
 }
 
