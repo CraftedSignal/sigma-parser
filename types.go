@@ -40,7 +40,7 @@ type ParseResult struct {
 	Commands       []string          // Aggregation commands detected (e.g., "count", "sum")
 	Joins          []JoinInfo        // Always empty for Sigma (no joins)
 	Errors         []string          // Parse errors: the rule is not valid Sigma
-	Warnings       []string          // Valid Sigma that likely does not match as meant, such as CommandLine: -NoProfile
+	Warnings       []string          // Valid Sigma that likely does not match as meant, or whose flat conditions projection loses grouping
 
 	// Sigma-specific metadata (additive — doesn't break adapter compatibility)
 	LogSource *LogSource // Log source from the rule

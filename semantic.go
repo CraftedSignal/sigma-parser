@@ -20,6 +20,7 @@ type SemanticQuery struct {
 	Commands                 []string                     `json:"commands,omitempty"`
 	Joins                    []SemanticJoin               `json:"joins,omitempty"`
 	Errors                   []string                     `json:"errors,omitempty"`
+	Warnings                 []string                     `json:"warnings,omitempty"`
 	LogSource                *LogSource                   `json:"logsource,omitempty"`
 	Level                    string                       `json:"level,omitempty"`
 	Status                   string                       `json:"status,omitempty"`
@@ -108,6 +109,7 @@ func semanticFromExtraction(result *ParseResult, budgets ...*parseBudget) *Seman
 		Commands:       cloneSemanticStrings(result.Commands, b),
 		Joins:          semanticJoinsFromParseJoins(result.Joins),
 		Errors:         cloneSemanticStrings(result.Errors, b),
+		Warnings:       cloneSemanticStrings(result.Warnings, b),
 		LogSource:      cloneSemanticLogSource(result.LogSource),
 		Level:          result.Level,
 		Status:         result.Status,

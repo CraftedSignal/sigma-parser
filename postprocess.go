@@ -51,6 +51,152 @@ func groupORConditions(conditions []Condition, budgets ...*parseBudget) []Condit
 	return result
 }
 
+// groupORConditionsForExpression applies the legacy alternative projection
+// only when the OR-connected leaves are in the same OR-only expression region.
+// Leaves separated by AND, NOT, or a threshold remain independent even when
+// their flat LogicalOp values happen to look adjacent.
+func groupORConditionsForExpression(conditions []Condition, expression *Expression, budgets ...*parseBudget) ([]Condition, bool) {
+	b := budgetFrom(budgets)
+	regions, nestedOR := expressionORRegions(expression, b)
+	warn := expressionHasThreshold(expression, b)
+	if len(regions) != len(conditions) {
+		// If the expression and compatibility projection cannot be aligned, do
+		// not make a semantic merge from the lossy projection.
+		return conditions, warn
+	}
+	if len(conditions) == 0 {
+		return conditions, false
+	}
+
+	result := make([]Condition, 0, len(conditions))
+	warn = warn || hasUnrepresentedGroupedOR(conditions, regions, nestedOR, b)
+	for i := 0; i < len(conditions); i++ {
+		b.step(1)
+		cond := conditions[i]
+		if i+1 >= len(conditions) || conditions[i+1].LogicalOp != "OR" || !sameConditionGroup(cond, conditions[i+1]) {
+			result = append(result, cond)
+			continue
+		}
+		if regions[i] == 0 || regions[i] != regions[i+1] {
+			warn = true
+			result = append(result, cond)
+			continue
+		}
+
+		alternatives := conditionAlternatives(cond, b)
+		j := i + 1
+		for j < len(conditions) {
+			b.step(1)
+			next := conditions[j]
+			if next.LogicalOp != "OR" || regions[j] != regions[i] || !sameConditionGroup(cond, next) {
+				if next.LogicalOp == "OR" && sameConditionGroup(cond, next) {
+					warn = true
+				}
+				break
+			}
+			alternatives = append(alternatives, conditionAlternatives(next, b)...)
+			j++
+		}
+		if len(alternatives) > 1 {
+			b.node(len(alternatives))
+			cond.Alternatives = deduplicateStrings(alternatives)
+			result = append(result, cond)
+			i = j - 1
+			continue
+		}
+		result = append(result, cond)
+	}
+	return result, warn
+}
+
+func expressionORRegions(expression *Expression, budgets ...*parseBudget) ([]int, []bool) {
+	b := budgetFrom(budgets)
+	var regions []int
+	var nestedOR []bool
+	regionID := 0
+	var walk func(*Expression, int, bool)
+	walk = func(node *Expression, inheritedRegion int, grouped bool) {
+		b.step(1)
+		if node == nil {
+			return
+		}
+		defer b.enter()()
+		if node.Kind == ExpressionCondition {
+			b.node(1)
+			regions = append(regions, inheritedRegion)
+			nestedOR = append(nestedOR, grouped)
+			return
+		}
+		childRegion := 0
+		childGrouped := true
+		if node.Kind == ExpressionOr {
+			childRegion = inheritedRegion
+			if childRegion == 0 {
+				regionID++
+				childRegion = regionID
+			}
+			childGrouped = grouped
+		}
+		for _, child := range node.Children {
+			b.step(1)
+			walk(child, childRegion, childGrouped)
+		}
+	}
+	walk(expression, 0, false)
+	return regions, nestedOR
+}
+
+func hasUnrepresentedGroupedOR(conditions []Condition, regions []int, nestedOR []bool, budgets ...*parseBudget) bool {
+	b := budgetFrom(budgets)
+	for first := 0; first < len(regions); {
+		b.step(1)
+		region := regions[first]
+		if region == 0 || !nestedOR[first] {
+			first++
+			continue
+		}
+		last := first + 1
+		for last < len(regions) && regions[last] == region {
+			b.step(1)
+			last++
+		}
+		if last-first > 1 {
+			mergeable := true
+			for current := first + 1; current < last; current++ {
+				b.step(1)
+				if conditions[current].LogicalOp != "OR" || !sameConditionGroup(conditions[first], conditions[current]) {
+					mergeable = false
+					break
+				}
+			}
+			if !mergeable {
+				return true
+			}
+		}
+		first = last
+	}
+	return false
+}
+
+func expressionHasThreshold(expression *Expression, budgets ...*parseBudget) bool {
+	b := budgetFrom(budgets)
+	b.step(1)
+	if expression == nil {
+		return false
+	}
+	defer b.enter()()
+	if expression.Kind == ExpressionThreshold {
+		return true
+	}
+	for _, child := range expression.Children {
+		b.step(1)
+		if expressionHasThreshold(child, b) {
+			return true
+		}
+	}
+	return false
+}
+
 // comparisonOperators are ordering operators for which OR-runs must NOT be
 // folded into Alternatives: `f > a OR f > b` is not a membership test over
 // {a, b}, so merging would silently drop a bound (and, because the merge is

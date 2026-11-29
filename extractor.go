@@ -113,7 +113,12 @@ func extractConditionsFromRules(rules []*sigmaRule, budgets ...*parseBudget) *Pa
 		}
 	}
 	result.Expression = compactExpression(ExpressionOr, children)
-	result.Conditions = deduplicateConditions(groupORConditions(result.Conditions, b), b)
+	var projectionWarning bool
+	result.Conditions, projectionWarning = groupORConditionsForExpression(result.Conditions, result.Expression, b)
+	result.Conditions = deduplicateConditions(result.Conditions, b)
+	if projectionWarning {
+		appendFlatProjectionWarning(result, b)
+	}
 	return result
 }
 
@@ -184,11 +189,22 @@ func extractRule(rule *sigmaRule, budgets ...*parseBudget) *ParseResult {
 	}
 
 	// Phase 5: Post-process
-	conditions = groupORConditions(conditions, b)
+	var projectionWarning bool
+	conditions, projectionWarning = groupORConditionsForExpression(conditions, result.Expression, b)
 	conditions = deduplicateConditions(conditions, b)
 
 	result.Conditions = conditions
+	if projectionWarning {
+		appendFlatProjectionWarning(result, b)
+	}
 	return result
+}
+
+const flatProjectionGroupingWarning = "legacy flat Conditions projection cannot faithfully represent all Boolean grouping; use Expression to preserve detection semantics"
+
+func appendFlatProjectionWarning(result *ParseResult, b *parseBudget) {
+	b.stringsOutput([]string{flatProjectionGroupingWarning})
+	result.Warnings = append(result.Warnings, flatProjectionGroupingWarning)
 }
 
 func parseDetectionCondition(raw any, budgets ...*parseBudget) (condNode, []string, bool, []string) {

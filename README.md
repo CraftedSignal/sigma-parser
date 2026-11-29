@@ -178,7 +178,10 @@ are unsupported; this byte representation applies to named fields.
 Boolean groups, including OR between maps in a list and whole-group NOT.
 `Conditions` and `SemanticDetection.Conditions` are legacy flat projections;
 their `LogicalOp` fields cannot reconstruct arbitrary grouping. Consumers that
-need the full detection logic should use the root expression.
+need the full detection logic should use the root expression. When grouped OR
+or threshold semantics cannot be represented by the flat conditions without
+changing their meaning, `ParseResult.Warnings` and `SemanticQuery.Warnings`
+report that loss.
 
 Generated wildcard regex projections also carry authoritative `Condition.WildcardValue`
 (`wildcard_value` in JSON). Its ordered `tokens` describe a whole-value Sigma
