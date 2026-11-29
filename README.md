@@ -98,6 +98,11 @@ fmt.Println(result.GroupByFields) // [SourceIP]
 fmt.Println(result.Commands)      // [count]
 ```
 
+Selector patterns preserve authored case. Only exact lowercase `them` expands
+all public search identifiers: `1 of Them` selects the identifier `Them`, and
+`1 of Them*` selects names matching that case-sensitive pattern. A mixed or
+uppercase literal pattern that matches no identifier produces a diagnostic.
+
 When present, `detection.timeframe` must be a YAML string. Non-string values
 produce a parse error in `Errors`. Blank strings and strings containing only a
 decimal number (including signed, fractional, and exponent forms) also produce
