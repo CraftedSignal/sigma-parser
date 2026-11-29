@@ -1,7 +1,9 @@
 package sigma
 
 import (
+	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -160,6 +162,122 @@ detection:
 	}
 	if want := []string{"-NoProfile", "-EncodedCommand", "-NonInteractive"}; !reflect.DeepEqual(values, want) {
 		t.Fatalf("threshold values = %v, want %v", values, want)
+	}
+}
+
+func TestExpressionCountsValuesOfKeywordListThreshold(t *testing.T) {
+	rule := `
+title: Keyword threshold
+detection:
+  flags:
+    - alpha
+    - beta
+    - gamma
+    - alpha
+  condition: 2 of flags
+`
+	parsed := ExtractConditions(rule)
+	semantic := AnalyzeQuery(rule)
+	if len(parsed.Errors) != 0 || len(semantic.Errors) != 0 {
+		t.Fatalf("keyword-list threshold should count its values: parse=%v semantic=%v", parsed.Errors, semantic.Errors)
+	}
+	assertKeywordThreshold(t, parsed.Expression, []string{"alpha", "beta", "gamma"})
+	assertKeywordThreshold(t, truthSemanticExpression(semantic.Expression), []string{"alpha", "beta", "gamma"})
+
+	parsedJSON, err := json.Marshal(parsed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var restored ParseResult
+	if err := json.Unmarshal(parsedJSON, &restored); err != nil {
+		t.Fatal(err)
+	}
+	assertKeywordThreshold(t, restored.Expression, []string{"alpha", "beta", "gamma"})
+
+	semanticJSON, err := json.Marshal(semantic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var restoredSemantic SemanticQuery
+	if err := json.Unmarshal(semanticJSON, &restoredSemantic); err != nil {
+		t.Fatal(err)
+	}
+	assertKeywordThreshold(t, truthSemanticExpression(restoredSemantic.Expression), []string{"alpha", "beta", "gamma"})
+}
+
+func TestKeywordListThresholdPreservesCompositionAndDiagnostics(t *testing.T) {
+	base := `title: Keyword threshold
+detection:
+  flags: [alpha, beta, gamma]
+  selection: {Image: cmd.exe}
+  condition: `
+
+	grouped := ExtractConditions(base + "(2 of flags) and selection\n")
+	if len(grouped.Errors) != 0 || grouped.Expression == nil || grouped.Expression.Kind != ExpressionAnd || len(grouped.Expression.Children) != 2 {
+		t.Fatalf("grouped threshold expression=%#v errors=%v", grouped.Expression, grouped.Errors)
+	}
+	assertKeywordThreshold(t, grouped.Expression.Children[0], []string{"alpha", "beta", "gamma"})
+
+	negated := ExtractConditions(base + "not 2 of flags\n")
+	if len(negated.Errors) != 0 || negated.Expression == nil || negated.Expression.Kind != ExpressionNot || len(negated.Expression.Children) != 1 {
+		t.Fatalf("negated threshold expression=%#v errors=%v", negated.Expression, negated.Errors)
+	}
+	assertKeywordThreshold(t, negated.Expression.Children[0], []string{"alpha", "beta", "gamma"})
+
+	ordinaryOr := ExtractConditions(base + "flags\n")
+	if len(ordinaryOr.Errors) != 0 || ordinaryOr.Expression == nil || ordinaryOr.Expression.Kind != ExpressionCondition || ordinaryOr.Expression.Condition == nil || ordinaryOr.Expression.Condition.Operator != "keyword" || !reflect.DeepEqual(ordinaryOr.Expression.Condition.Alternatives, []string{"alpha", "beta", "gamma"}) {
+		t.Fatalf("ordinary keyword-list OR changed: expression=%#v errors=%v", ordinaryOr.Expression, ordinaryOr.Errors)
+	}
+
+	for _, condition := range []string{"4 of flags", "2 of flag*"} {
+		rejected := ExtractConditions(base + condition + "\n")
+		if len(rejected.Errors) == 0 {
+			t.Errorf("condition %q must retain threshold diagnostics: expression=%#v errors=%v", condition, rejected.Expression, rejected.Errors)
+		}
+	}
+}
+
+func assertKeywordThreshold(t *testing.T, expression *Expression, values []string) {
+	t.Helper()
+	if expression == nil || expression.Kind != ExpressionThreshold || expression.Threshold != 2 || len(expression.Children) != len(values) {
+		t.Fatalf("expected two-of-%d threshold, got %#v", len(values), expression)
+	}
+	for i, child := range expression.Children {
+		if child.Kind != ExpressionCondition || child.Condition == nil || child.Condition.Operator != "keyword" {
+			t.Fatalf("threshold child %d should be a keyword condition, got %#v", i, child)
+		}
+		conditionValues := child.Condition.Alternatives
+		if len(conditionValues) == 0 {
+			conditionValues = []string{child.Condition.Value}
+		}
+		if len(conditionValues) != 1 || conditionValues[0] != values[i] {
+			t.Fatalf("threshold child %d values=%q; want one unit %q", i, conditionValues, values[i])
+		}
+	}
+	for _, tc := range []struct {
+		event string
+		want  bool
+	}{
+		{"nothing", false},
+		{"alpha", false},
+		{"alpha and beta", true},
+		{"beta plus gamma", true},
+		{"alpha beta gamma", true},
+	} {
+		matches := 0
+		for _, child := range expression.Children {
+			condition := child.Condition
+			value := condition.Value
+			if len(condition.Alternatives) > 0 {
+				value = condition.Alternatives[0]
+			}
+			if strings.Contains(strings.ToLower(tc.event), strings.ToLower(value)) {
+				matches++
+			}
+		}
+		if got := matches >= expression.Threshold; got != tc.want {
+			t.Errorf("event %q matched %d threshold units: got %t want %t", tc.event, matches, got, tc.want)
+		}
 	}
 }
 

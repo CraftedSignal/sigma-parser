@@ -6,7 +6,7 @@ type detectionItem struct {
 	expr       *Expression // lossless match logic
 	conditions []Condition // flat view of expr for legacy consumers
 	isKeyword  bool
-	units      []*Expression // per-value logic of a single-field item, for "N of" thresholds
+	units      []*Expression // per-value logic of single-field or keyword-list items, for "N of" thresholds
 }
 
 // resolveDetectionItems resolves every search identifier of a detection block
@@ -39,7 +39,7 @@ func resolveDetectionEntry(name string, raw any, budgets ...*parseBudget) (*dete
 	case orderedMap:
 		item.expr, item.units, errs = resolveFieldMap(v, b)
 	case []any:
-		item.expr, item.isKeyword, errs = resolveList(v, b)
+		item.expr, item.isKeyword, item.units, errs = resolveListWithUnits(v, b)
 	case nil:
 		errs = []string{b.formatError("detection '%s' is empty", name)}
 	default:
@@ -80,10 +80,15 @@ func resolveFieldMap(m orderedMap, budgets ...*parseBudget) (*Expression, []*Exp
 
 // resolveList ORs detection members, retaining the compact all-keyword path.
 func resolveList(list []any, budgets ...*parseBudget) (*Expression, bool, []string) {
+	expr, isKeyword, _, errs := resolveListWithUnits(list, budgets...)
+	return expr, isKeyword, errs
+}
+
+func resolveListWithUnits(list []any, budgets ...*parseBudget) (*Expression, bool, []*Expression, []string) {
 	b := budgetFrom(budgets)
 	b.node(len(list))
 	if len(list) == 0 {
-		return nil, false, []string{b.formatError("empty detection list is not a Sigma selection")}
+		return nil, false, nil, []string{b.formatError("empty detection list is not a Sigma selection")}
 	}
 	hasMap := false
 	for _, element := range list {
@@ -94,8 +99,8 @@ func resolveList(list []any, budgets ...*parseBudget) (*Expression, bool, []stri
 		}
 	}
 	if !hasMap {
-		expr, _, errs := fieldExpression("", list, b)
-		return expr, true, errs
+		expr, units, errs := fieldExpression("", list, b)
+		return expr, true, units, errs
 	}
 	children := make([]*Expression, 0, len(list))
 	var errs []string
@@ -118,7 +123,7 @@ func resolveList(list []any, budgets ...*parseBudget) (*Expression, bool, []stri
 			children = append(children, expr)
 		}
 	}
-	return compactExpression(ExpressionOr, children), false, errs
+	return compactExpression(ExpressionOr, children), false, nil, errs
 }
 
 // isNestedValue reports a mapping, or a list holding mappings or lists. Sigma
