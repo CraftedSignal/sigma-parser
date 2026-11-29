@@ -134,6 +134,12 @@ Empty lists, empty field names, and non-string list members also produce field
 shape diagnostics. A scalar literal such as `'[User Workstation]'` remains a
 literal field name. These diagnostics use the existing string error API.
 
+Correlation `generate` accepts a YAML Boolean at either the document level or
+inside `correlation`. A true value in either location also emits referenced
+rules independently. Non-Boolean values produce an error instead of silently
+behaving as false. Explicit nulls (including an empty `generate:`) are invalid;
+omitting the attribute retains the default false behavior.
+
 `ParseResult.Expression` and `SemanticQuery.Expression` carry the resolved
 Boolean groups, including OR between maps in a list and whole-group NOT.
 `Conditions` and `SemanticDetection.Conditions` are legacy flat projections;
@@ -290,8 +296,3 @@ AGPL-3.0 - see [LICENSE](LICENSE) for details.
 - [kql-parser](https://github.com/craftedsignal/kql-parser) - Kusto Query Language parser
 - [leql-parser](https://github.com/craftedsignal/leql-parser) - Rapid7 LEQL parser
 - [CraftedSignal](https://craftedsignal.com) - Detection engineering platform
-
-Correlation `generate` accepts a YAML Boolean at either the document level or
-inside `correlation`. A true value in either location also emits referenced
-rules independently. Non-Boolean values produce an error instead of silently
-behaving as false; omitted or null values retain the default false behavior.

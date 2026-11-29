@@ -22,7 +22,7 @@ func generateTypeDocument(top, local string) string {
 }
 
 func TestCorrelationGenerateRejectsNonBooleans(t *testing.T) {
-	for _, value := range []string{`'true'`, `'false'`, `''`, `1`, `0`, `1.5`, `[]`, `[true]`, `{enabled: true}`} {
+	for _, value := range []string{`'true'`, `'false'`, `''`, `1`, `0`, `1.5`, `[]`, `[true]`, `{enabled: true}`, `null`, `~`, ` `} {
 		for _, placement := range []struct{ top, local string }{{value, ""}, {"", value}, {value, "true"}, {"true", value}} {
 			input := generateTypeDocument(placement.top, placement.local)
 			for name, file := range map[string]*File{"file": ExtractFile(input), "context": ExtractFileContext(context.Background(), input)} {
@@ -38,7 +38,7 @@ func TestCorrelationGenerateBooleanOutput(t *testing.T) {
 	for _, tc := range []struct {
 		top, local string
 		want       bool
-	}{{"", "", false}, {"false", "", false}, {"", "false", false}, {"true", "", true}, {"", "true", true}, {"false", "true", true}, {"true", "false", true}, {"null", "", false}, {"", "null", false}} {
+	}{{"", "", false}, {"false", "", false}, {"", "false", false}, {"true", "", true}, {"", "true", true}, {"false", "true", true}, {"true", "false", true}} {
 		for name, file := range map[string]*File{"file": ExtractFile(generateTypeDocument(tc.top, tc.local)), "context": ExtractFileContext(context.Background(), generateTypeDocument(tc.top, tc.local))} {
 			wantRules := 0
 			if tc.want {

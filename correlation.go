@@ -243,7 +243,7 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 	// a true value in one location must not hide an invalid value in the other.
 	for _, scope := range []orderedMap{document, section} {
 		b.step(1)
-		if raw, present := scope.get("generate"); present && raw != nil {
+		if raw, present := scope.get("generate"); present {
 			if generate, isBool := raw.(bool); isBool {
 				c.Generate = c.Generate || generate
 			} else {
