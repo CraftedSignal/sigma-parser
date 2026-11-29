@@ -127,6 +127,11 @@ authored; the parser does not fully validate duration syntax.
 | Correlation rules, v2.1.0 (all types, aliases, chaining) | Supported with the field-list boundary below; `ExtractFile` resolves references by name or id within the file |
 | Warnings | `Warnings` flags exact command-line values that can only be a parameter, such as `CommandLine: -NoProfile` |
 
+Detection search identifiers retain their exact case. Only lowercase `condition`
+and legacy `timeframe` are control keys; `Condition` and `Timeframe` are ordinary
+selectors, including in `all of them` and YAML merges. Differently cased names
+remain distinct, while identical repeated YAML keys are rejected.
+
 For correlation `value_count`, `condition.field: [User]` has the same field
 identity as scalar `User`. Valid multi-field lists are currently unsupported:
 `ExtractFile` reports this in `Errors` and returns no `Rules` or `Correlations`.

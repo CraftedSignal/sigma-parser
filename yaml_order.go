@@ -97,10 +97,10 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 			_, duplicate := seen[key]
 			if scope == detectionScope {
 				switch {
-				case strings.EqualFold(key, "condition"):
+				case key == "condition":
 					duplicate = seenCondition
 					seenCondition = true
-				case strings.EqualFold(key, "timeframe"):
+				case key == "timeframe":
 					duplicate = seenTimeframe
 					seenTimeframe = true
 				}
@@ -121,7 +121,7 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 				}
 			case detectionScope:
 				childScope = numericScope
-				if strings.EqualFold(key, "condition") || strings.EqualFold(key, "timeframe") {
+				if key == "condition" || key == "timeframe" {
 					childScope = ordinaryScope
 				}
 			case correlationScope:
@@ -206,9 +206,9 @@ type yamlMapIndexKey struct {
 func orderedMapIndexKey(key string, scope yamlScope) yamlMapIndexKey {
 	if scope == detectionScope {
 		switch {
-		case strings.EqualFold(key, "condition"):
+		case key == "condition":
 			return yamlMapIndexKey{control: "condition"}
-		case strings.EqualFold(key, "timeframe"):
+		case key == "timeframe":
 			return yamlMapIndexKey{control: "timeframe"}
 		}
 	}
