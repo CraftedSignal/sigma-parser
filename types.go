@@ -26,6 +26,8 @@ type Condition struct {
 	IsComputed        bool     // Always false for Sigma (no computed fields)
 	SourceField       string   // Always empty for Sigma
 
+	WildcardValue *WildcardOperand `json:"wildcard_value,omitempty"` // Authoritative string tokens for generated regex projections
+
 	BinaryValue *BinaryOperand `json:"binary_value,omitempty"` // Authoritative byte match for terminal UTF-16 transformations
 }
 

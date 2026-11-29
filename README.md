@@ -175,6 +175,32 @@ Boolean groups, including OR between maps in a list and whole-group NOT.
 their `LogicalOp` fields cannot reconstruct arbitrary grouping. Consumers that
 need the full detection logic should use the root expression.
 
+Generated wildcard regex projections also carry authoritative `Condition.WildcardValue`
+(`wildcard_value` in JSON). Its ordered `tokens` describe a whole-value Sigma
+string match: `kind: literal` matches `value` exactly without escape processing,
+`kind: star` matches zero or more Unicode characters, and `kind: any` matches
+exactly one Unicode character. Wildcards include line breaks. Literal `*`, `?`,
+and backslashes remain literal token text. Repeated wildcard tokens retain their
+authored order; positional modifiers and keyword matching appear as edge star
+tokens. `CaseSensitive` and `Negated` still apply. `RequiresExpansion` still requires a processing pipeline before matching;
+string tokens do not resolve placeholders. The parser does not choose a Unicode
+case-folding policy for target engines.
+
+Consumers must prefer these tokens over legacy `Value`, `Operator`, and regex
+flags when present, lowering them to their own wildcard or regex dialect with
+strict whole-value boundaries. Legacy regex projections are unchanged: in PCRE,
+for example, a generated `$` also accepts the position before a final newline,
+so using it directly can broaden a Sigma match. `\z` is strict in PCRE and Go
+but is not portable to JavaScript or Lucene. Authored `|re` patterns receive no
+wildcard operand and retain their explicit regex semantics. Byte operands remain
+separate and do not receive string tokens. Wildcard operands remain separate
+from authored regex leaves and legacy OR alternatives. JSON and projection
+copies preserve token kind, literal contents, and ordering.
+
+This additive parser representation does not repair downstream evaluators or
+translators that ignore it. Such consumers must adopt the token contract or
+reject predicates they cannot preserve before claiming faithful evaluation.
+
 Sigma string wildcards `*` and `?` include line breaks. When a wildcard
 requires a `matches` regex, the generated condition sets `DotAll`; consumers
 must preserve this flag along with the pattern. Authored `Field|re` patterns

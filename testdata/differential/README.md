@@ -63,3 +63,13 @@ in `pysigma_reference.py`, these setup instructions, and dependency pins togethe
 then rerun the matrix. Never automatically follow upstream main in mandatory CI.
 When adding a semantic area, define its shared observable contract and add a
 small bounded fixture family rather than comparing opaque serialized ASTs.
+
+## Wildcard engine boundary checks
+
+`wildcard_engines.json` contains typed-token truth fixtures also verified against
+actual parser output by `TestWildcardEngineFixtures`. Run
+`python3 testdata/differential/wildcard_engines.py` with Node and libpcre2-8 installed
+to check native PCRE2 and JavaScript lowering, including trailing newlines, Unicode
+character cardinality, repeated wildcards, escaped literals, and positional stars.
+PCRE2 uses `\A`/`\z`; JavaScript uses its own strict boundary assertion. These
+examples demonstrate consumer lowering and do not change legacy regex projections.

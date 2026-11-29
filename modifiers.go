@@ -470,6 +470,9 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 		// Sigma wildcards consume arbitrary characters, including line breaks.
 		// Authored regular expressions returned above retain their explicit flags.
 		if leaf.Operator == "matches" {
+			if !binary {
+				leaf.WildcardValue = wildcardOperand(variant, b)
+			}
 			b.step(len(variant))
 			leaf.DotAll = variant.hasWildcards()
 		}
@@ -615,7 +618,7 @@ func orExpression(leaves []Condition, budgets ...*parseBudget) *Expression {
 // alternativeKey identifies conditions whose values can share one condition;
 // comparisons, existence checks and field references stay separate.
 func alternativeKey(c Condition) (conditionIdentity, bool) {
-	if c.BinaryValue != nil || c.NumberText != "" || c.BoolValue != "" || comparisonOperators[c.Operator] || c.Operator == "exists" || c.ValueReference != "" {
+	if c.WildcardValue != nil || c.BinaryValue != nil || c.NumberText != "" || c.BoolValue != "" || comparisonOperators[c.Operator] || c.Operator == "exists" || c.ValueReference != "" {
 		return conditionIdentity{}, false
 	}
 	return metadataIdentity(c), true
