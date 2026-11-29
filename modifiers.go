@@ -9,6 +9,7 @@ import (
 	"net"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // valueKind is what a detection value means once its modifiers apply.
@@ -431,12 +432,19 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 	if _, isString := value.(string); isString {
 		variants = []sigmaString{parseSigmaString(text)}
 	}
+	binary := false
 	for _, step := range spec.steps {
 		next, err := applyStringStep(step, variants, b)
 		if err != "" {
 			return nil, []string{b.formatError("field %q: %s", spec.field, err)}
 		}
 		variants = next
+		switch step {
+		case "utf16le", "utf16be", "utf16":
+			binary = true
+		case "base64", "base64offset":
+			binary = false
+		}
 	}
 	b.node(len(variants))
 	if len(variants) > b.limits.conditions-b.conditions {
@@ -455,6 +463,9 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 			variant = variant.withWildcardPrefix().withWildcardSuffix()
 		}
 		leaf := base
+		if binary {
+			leaf.BinaryValue = binaryOperand(variant, positionOperator(spec.openStart, spec.openEnd), spec.steps, b)
+		}
 		leaf.Operator, leaf.Value = stringMatch(variant)
 		// Sigma wildcards consume arbitrary characters, including line breaks.
 		// Authored regular expressions returned above retain their explicit flags.
@@ -513,6 +524,9 @@ func applyStringStep(step string, variants []sigmaString, budgets ...*parseBudge
 		}
 		b.output(b.product(length+4, factor, b.limits.outputBytes-b.outputBytes, "output bytes"))
 		literal := variant.literal()
+		if (step == "utf16le" || step == "utf16be" || step == "utf16") && !utf8.ValidString(literal) {
+			return nil, step + " requires valid UTF-8 text before Unicode re-encoding"
+		}
 		switch step {
 		case "utf16le":
 			out = append(out, literalString(encodeUTF16LE(literal)))
@@ -601,7 +615,7 @@ func orExpression(leaves []Condition, budgets ...*parseBudget) *Expression {
 // alternativeKey identifies conditions whose values can share one condition;
 // comparisons, existence checks and field references stay separate.
 func alternativeKey(c Condition) (conditionIdentity, bool) {
-	if c.NumberText != "" || c.BoolValue != "" || comparisonOperators[c.Operator] || c.Operator == "exists" || c.ValueReference != "" {
+	if c.BinaryValue != nil || c.NumberText != "" || c.BoolValue != "" || comparisonOperators[c.Operator] || c.Operator == "exists" || c.ValueReference != "" {
 		return conditionIdentity{}, false
 	}
 	return metadataIdentity(c), true
