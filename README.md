@@ -162,6 +162,8 @@ patterns and resolve escaped literal `*`, `?`, and backslashes. Empty
 selections, empty field-value lists, and null elements in field-value lists
 produce diagnostics in `Errors`. Position modifiers (`contains`, `startswith`,
 and `endswith`) cannot follow a time modifier, whose result is numeric.
+Comparison modifier chains accept at most one of `gt`, `gte`, `lt`, and `lte`;
+a second comparison diagnoses an invalid chain rather than replacing the first.
 Placeholder expansion applies to strings and regular expressions: `expand|fieldref`
 is accepted, while `fieldref|expand` diagnoses an incompatible converted type.
 Invalid ordinary entries can leave other valid entries in a partial result,

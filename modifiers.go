@@ -129,6 +129,10 @@ func parseFieldSpec(fieldWithMods string, budgets ...*parseBudget) (fieldSpec, [
 			spec.reFlagM = spec.reFlagM || modifier == "m"
 			spec.reFlagS = spec.reFlagS || modifier == "s"
 		case compareModifiers[modifier] != "":
+			if spec.compare != "" {
+				fail("multiple comparison modifiers cannot be combined")
+				continue
+			}
 			// A comparison may also take a field reference: ProcessId|gt|fieldref.
 			refCompare := spec.kind == kindFieldRef && !spec.openStart && !spec.openEnd
 			if !plain && !refCompare {
