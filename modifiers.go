@@ -37,6 +37,12 @@ var datePartModifiers = map[string]bool{
 	"minute": true, "hour": true, "day": true, "week": true, "month": true, "year": true,
 }
 
+// Bounds specified by the Sigma 2.1.0 time modifiers appendix.
+var datePartRanges = map[string][2]int{
+	"minute": {0, 59}, "hour": {0, 23}, "day": {1, 31},
+	"week": {1, 52}, "month": {1, 12},
+}
+
 var valueTransforms = map[string]bool{
 	"windash": true, "base64": true, "base64offset": true, "utf16le": true, "utf16be": true, "utf16": true,
 }
@@ -375,6 +381,24 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 	if spec.datePart != "" {
 		if !isNumber(value) {
 			return nil, []string{b.formatError("field %q: %s needs a number, got %q", spec.field, spec.datePart, text)}
+		}
+		if limits, bounded := datePartRanges[spec.datePart]; bounded {
+			operand := base.NumberText
+			if operand == "" {
+				operand = canonicalDecimal(strings.TrimSpace(text), b)
+			}
+			// Compare compact exact decimals, avoiding float rounding and any
+			// allocation proportional to a user-controlled exponent.
+			valid := false
+			for n := limits[0]; n <= limits[1]; n++ {
+				if operand == canonicalDecimal(strconv.Itoa(n), b) {
+					valid = true
+					break
+				}
+			}
+			if !valid {
+				return nil, []string{b.formatError("field %q: %s needs an integer between %d and %d", spec.field, spec.datePart, limits[0], limits[1])}
+			}
 		}
 		base.Operator, base.Value = "=", text
 		return []Condition{base}, nil
