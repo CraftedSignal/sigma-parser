@@ -309,6 +309,61 @@ func TestFlatProjectionPublicAPIsAndCancellation(t *testing.T) {
 	}
 }
 
+func TestFlatProjectionWarningSeparatesDetectionFromAggregation(t *testing.T) {
+	rule := "title: Aggregated grouped projection\nlogsource: {category: test}\ndetection:\n  a: {ProcessId: 1}\n  b: {User: SYSTEM}\n  c: {ParentImage: cmd.exe}\n  condition: a and (b or c) | count() > 1\n"
+	result := ExtractConditions(rule)
+	if len(result.Errors) != 0 {
+		t.Fatalf("unexpected parse errors: %v", result.Errors)
+	}
+	if !hasWarning(result.Warnings, "flat") {
+		t.Fatalf("missing grouped projection warning with aggregation: %q", result.Warnings)
+	}
+	if len(result.Conditions) != 4 || result.Conditions[0].Field != "ProcessId" ||
+		result.Conditions[1].Field != "User" || result.Conditions[1].Value != "SYSTEM" || len(result.Conditions[1].Alternatives) != 0 ||
+		result.Conditions[2].Field != "ParentImage" || result.Conditions[2].Value != "cmd.exe" || len(result.Conditions[2].Alternatives) != 0 ||
+		result.Conditions[3].Field != "count()" || result.Conditions[3].Operator != ">" || result.Conditions[3].Value != "1" {
+		t.Fatalf("detection projection or aggregate ordering changed: %#v", result.Conditions)
+	}
+
+	semantic := AnalyzeQuery(rule)
+	if len(semantic.Errors) != 0 || !hasWarning(semantic.Warnings, "flat") || len(semantic.Conditions) != len(result.Conditions) {
+		t.Fatalf("semantic grouped projection mismatch: %+v", semantic)
+	}
+	encodedResult, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decodedResult ParseResult
+	if err := json.Unmarshal(encodedResult, &decodedResult); err != nil {
+		t.Fatal(err)
+	}
+	if !hasWarning(decodedResult.Warnings, "flat") || len(decodedResult.Conditions) != 4 || decodedResult.Conditions[3].Field != "count()" {
+		t.Fatalf("ParseResult JSON lost the warning or aggregate: %+v", decodedResult)
+	}
+	encodedSemantic, err := json.Marshal(semantic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decodedSemantic SemanticQuery
+	if err := json.Unmarshal(encodedSemantic, &decodedSemantic); err != nil {
+		t.Fatal(err)
+	}
+	if !hasWarning(decodedSemantic.Warnings, "flat") || len(decodedSemantic.Conditions) != 4 || decodedSemantic.Conditions[3].Field != "count()" {
+		t.Fatalf("SemanticQuery JSON lost the warning or aggregate: %+v", decodedSemantic)
+	}
+}
+
+func TestFlatProjectionAggregationKeepsRepresentableORAlternatives(t *testing.T) {
+	rule := "title: Aggregated OR alternatives\nlogsource: {category: test}\ndetection:\n  a: {ProcessId: 1}\n  b: {User: SYSTEM}\n  c: {User: alice}\n  condition: a and (b or c) | count() > 1\n"
+	result := ExtractConditions(rule)
+	if len(result.Errors) != 0 || hasWarning(result.Warnings, "flat") {
+		t.Fatalf("representable grouped OR should not warn: errors=%v warnings=%q", result.Errors, result.Warnings)
+	}
+	if len(result.Conditions) != 3 || len(result.Conditions[1].Alternatives) != 2 || result.Conditions[2].Field != "count()" {
+		t.Fatalf("same-field OR or aggregate output changed: %#v", result.Conditions)
+	}
+}
+
 func hasWarning(warnings []string, fragment string) bool {
 	for _, warning := range warnings {
 		if strings.Contains(warning, fragment) {

@@ -164,6 +164,7 @@ func extractRule(rule *sigmaRule, budgets ...*parseBudget) *ParseResult {
 
 	// Phase 4: Evaluate AST → conditions
 	conditions := evaluateAST(ast, items, false, b)
+	detectionConditionCount := len(conditions)
 
 	// Phase 4b: Parse aggregation if present
 	timeframe := ""
@@ -190,7 +191,10 @@ func extractRule(rule *sigmaRule, budgets ...*parseBudget) *ParseResult {
 
 	// Phase 5: Post-process
 	var projectionWarning bool
-	conditions, projectionWarning = groupORConditionsForExpression(conditions, result.Expression, b)
+	detectionConditions := conditions[:detectionConditionCount]
+	aggregationConditions := conditions[detectionConditionCount:]
+	detectionConditions, projectionWarning = groupORConditionsForExpression(detectionConditions, result.Expression, b)
+	conditions = append(detectionConditions, aggregationConditions...)
 	conditions = deduplicateConditions(conditions, b)
 
 	result.Conditions = conditions
