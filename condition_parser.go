@@ -241,12 +241,11 @@ func (p *conditionParser) parsePattern() string {
 		pattern.WriteString(t.val)
 		end = t.pos + len(t.val)
 	}
-	switch {
-	case pattern.Len() == 0:
+	if pattern.Len() == 0 {
 		p.errors = append(p.errors, p.budget.formatError("expected pattern after 'of', got %q", first.val))
-	case first.typ == tokThem && pattern.Len() == len(first.val):
-		return "them"
 	}
+	// Patterns retain authored case, including keyword-shaped names. Only the
+	// exact lowercase "them" has special meaning when selectors are matched.
 	return pattern.String()
 }
 
