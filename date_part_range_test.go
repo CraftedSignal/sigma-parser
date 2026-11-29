@@ -44,3 +44,17 @@ func TestDatePartOperandRanges(t *testing.T) {
 		}
 	}
 }
+
+func TestDatePartComparisonRanges(t *testing.T) {
+	for _, chain := range []string{"hour|gte", "gte|hour"} {
+		for _, value := range []string{"24", "1.5"} {
+			rule := modifierRule("  sel: {Timestamp|"+chain+": "+value+"}\n", "sel")
+			if got := ExtractConditions(rule); len(got.Errors) == 0 || got.Expression != nil {
+				t.Fatalf("invalid comparison accepted: %+v", got)
+			}
+			if got := AnalyzeQuery(rule); len(got.Errors) == 0 || got.Expression != nil {
+				t.Fatalf("invalid semantic comparison accepted: %+v", got)
+			}
+		}
+	}
+}

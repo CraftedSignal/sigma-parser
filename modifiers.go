@@ -276,6 +276,27 @@ func (spec fieldSpec) validateValue(value any) string {
 		}
 		return ""
 	}
+	if limits, bounded := datePartRanges[spec.datePart]; bounded {
+		if !isNumber(value) {
+			return spec.datePart + " needs a numeric operand"
+		}
+		operand := spec.numericOperandText(value)
+		if operand == "" {
+			operand = canonicalDecimal(strings.TrimSpace(formatScalar(value)), b)
+		}
+		// These date parts never exceed two digits. Canonical exponents can
+		// therefore only be absent or 1; inspect them without expansion.
+		b.step(len(operand))
+		coefficient, exponent, hasExponent := strings.Cut(operand, "e")
+		valid := len(coefficient) <= 2 && (!hasExponent || exponent == "1")
+		n, err := strconv.Atoi(coefficient)
+		if hasExponent {
+			n *= 10
+		}
+		if !valid || err != nil || n < limits[0] || n > limits[1] {
+			return b.formatError("%s needs an integer between %d and %d", spec.datePart, limits[0], limits[1])
+		}
+	}
 	if spec.kind == kindExists {
 		if spec.field == "" {
 			return "exists requires a field name"
@@ -381,24 +402,6 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 	if spec.datePart != "" {
 		if !isNumber(value) {
 			return nil, []string{b.formatError("field %q: %s needs a number, got %q", spec.field, spec.datePart, text)}
-		}
-		if limits, bounded := datePartRanges[spec.datePart]; bounded {
-			operand := base.NumberText
-			if operand == "" {
-				operand = canonicalDecimal(strings.TrimSpace(text), b)
-			}
-			// Compare compact exact decimals, avoiding float rounding and any
-			// allocation proportional to a user-controlled exponent.
-			valid := false
-			for n := limits[0]; n <= limits[1]; n++ {
-				if operand == canonicalDecimal(strconv.Itoa(n), b) {
-					valid = true
-					break
-				}
-			}
-			if !valid {
-				return nil, []string{b.formatError("field %q: %s needs an integer between %d and %d", spec.field, spec.datePart, limits[0], limits[1])}
-			}
 		}
 		base.Operator, base.Value = "=", text
 		return []Condition{base}, nil
