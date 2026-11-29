@@ -14,13 +14,14 @@ protect document output order, pointer identity, and parser-specific APIs.
 
 ## One-time local setup
 
-Use Python 3.11 or newer and the repository's normal Go toolchain. These explicit
+Use Python 3.11 or newer and the repository's normal Go toolchain. Replace
+`python3.11` below with your chosen Python 3.11+ executable if needed. These explicit
 setup commands require network access; the test itself does not.
 
 ```sh
 git clone https://github.com/SigmaHQ/pySigma.git /tmp/sigma-pysigma-reference
 git -C /tmp/sigma-pysigma-reference checkout --detach 2b8f7ede906e3037c98c8b2e4b850c5a98d900a3
-python3 -m venv /tmp/sigma-pysigma-venv
+python3.11 -m venv /tmp/sigma-pysigma-venv
 /tmp/sigma-pysigma-venv/bin/python -m pip install -r testdata/differential/requirements.txt
 ```
 
@@ -42,8 +43,10 @@ Both variables are required once either is explicitly set. A wrong revision,
 modified/untracked `sigma/` source, missing dependency, mismatched dependency
 version, failed reference parse, or mismatched Go output fails the test; it never
 silently skips a configured oracle. The invocation has a 30-second deadline,
-1 MiB input/output limits, and at most 512 cases. Git identity checks are local
-and individually time-bounded. No dependencies are installed by the test.
+1 MiB input/output limits, and at most 512 cases. The interpreter runs in isolated mode, ignoring `PYTHONPATH` and user-site
+packages. Git identity checks are local and individually time-bounded.
+The explicitly supplied interpreter and local Git checkout are trusted; this is
+not a sandbox for arbitrary executables or repositories. No dependencies are installed by the test.
 
 ## Scope and upgrades
 

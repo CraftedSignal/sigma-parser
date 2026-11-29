@@ -49,7 +49,7 @@ func TestPySigmaCorrelationGenerateDifferential(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, python, "-B", "testdata/differential/pysigma_reference.py", reference)
+	cmd := exec.CommandContext(ctx, python, "-I", "-B", "testdata/differential/pysigma_reference.py", reference)
 	cmd.WaitDelay = 2 * time.Second
 	cmd.Stdin = bytes.NewReader(input)
 	stdout, stderr := &pysigmaLimitedOutput{}, &pysigmaLimitedOutput{}
