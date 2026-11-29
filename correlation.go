@@ -238,7 +238,19 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 	if !timespanRe.MatchString(c.Timespan) {
 		fail("timespan %q is not a number followed by s, m, h or d", c.Timespan)
 	}
-	c.Generate = documentBool(section, "generate") || documentBool(document, "generate")
+	// Both the schema's document-level spelling and the correlation-local
+	// spelling used by pySigma are supported. Validate each independently:
+	// a true value in one location must not hide an invalid value in the other.
+	for _, scope := range []orderedMap{document, section} {
+		b.step(1)
+		if raw, present := scope.get("generate"); present {
+			if generate, isBool := raw.(bool); isBool {
+				c.Generate = c.Generate || generate
+			} else {
+				fail("generate must be a Boolean")
+			}
+		}
+	}
 
 	c.Field = documentString(section, "field", b)
 	fieldListRejected := false
@@ -542,11 +554,6 @@ func documentStrings(m orderedMap, key string, budgets ...*parseBudget) []string
 	default:
 		return []string{b.formatValue(value)}
 	}
-}
-
-func documentBool(m orderedMap, key string) bool {
-	value, _ := mustGet(m, key).(bool)
-	return value
 }
 
 func number(value any) (float64, bool) {
