@@ -11,6 +11,7 @@ type Condition struct {
 	Operator          string   // "=", "contains", "startswith", "endswith", "matches", "cidrmatch", ">", ">=", "<", "<=", "exists", "keyword"
 	Value             string   // The legacy formatted condition value
 	NumberText        string   `json:"number_text,omitempty"` // Exact canonical JSON number from an authored numeric scalar; authoritative over Value
+	BoolValue         string   `json:"bool_value,omitempty"`  // "true" or "false" for authored Boolean equality; authoritative over Value
 	NullTest          bool     `json:"null_test,omitempty"`   // Authored Sigma null test; authoritative over legacy Operator="exists", Value="false"
 	ValueReference    string   // Referenced field name for |fieldref (Operator gives the match position)
 	Negated           bool     // True if condition is negated (NOT)

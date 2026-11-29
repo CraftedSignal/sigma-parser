@@ -19,9 +19,12 @@ type numberScalar struct {
 	nonfinite    bool // valid YAML, representable only when the modifier consumes text
 }
 
-type scalarIdentity struct{ text, number string }
+type scalarIdentity struct{ text, number, boolean string }
 
-func scalarKey(value any, numberText string) scalarIdentity {
+func scalarKey(value any, numberText, boolValue string) scalarIdentity {
+	if boolValue != "" {
+		return scalarIdentity{boolean: boolValue}
+	}
 	if numberText != "" {
 		return scalarIdentity{number: numberText}
 	}

@@ -236,8 +236,9 @@ func fieldExpression(fieldWithMods string, raw any, budgets ...*parseBudget) (*E
 		}
 		// A repeated value adds nothing to an OR or an AND.
 		numberText := spec.numericOperandText(value)
-		b.step(len(numberText))
-		if key := scalarKey(value, numberText); seen[key] {
+		boolValue := spec.booleanOperandText(value)
+		b.step(len(numberText) + len(boolValue))
+		if key := scalarKey(value, numberText, boolValue); seen[key] {
 			continue
 		} else {
 			seen[key] = true
@@ -345,6 +346,17 @@ func (spec fieldSpec) numericOperandText(value any) string {
 	return ""
 }
 
+// booleanOperandText preserves authored Boolean equality, but not values
+// consumed as text by keyword or string modifiers.
+func (spec fieldSpec) booleanOperandText(value any) string {
+	if spec.field != "" && spec.kind == kindString && spec.datePart == "" && len(spec.steps) == 0 && !spec.cased && !spec.expand {
+		if value, ok := value.(bool); ok {
+			return strconv.FormatBool(value)
+		}
+	}
+	return ""
+}
+
 // valueLeaves turns one validated detection value into the conditions it ORs.
 func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string) {
 	b := budgetFrom([]*parseBudget{spec.budget})
@@ -355,6 +367,7 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 	}
 	base := Condition{Field: spec.field, CaseSensitive: spec.cased, RequiresExpansion: spec.expand, DatePart: spec.datePart}
 	base.NumberText = spec.numericOperandText(value)
+	base.BoolValue = spec.booleanOperandText(value)
 	text := formatScalar(value)
 	b.step(len(text))
 	b.output(len(text))
@@ -588,7 +601,7 @@ func orExpression(leaves []Condition, budgets ...*parseBudget) *Expression {
 // alternativeKey identifies conditions whose values can share one condition;
 // comparisons, existence checks and field references stay separate.
 func alternativeKey(c Condition) (conditionIdentity, bool) {
-	if c.NumberText != "" || comparisonOperators[c.Operator] || c.Operator == "exists" || c.ValueReference != "" {
+	if c.NumberText != "" || c.BoolValue != "" || comparisonOperators[c.Operator] || c.Operator == "exists" || c.ValueReference != "" {
 		return conditionIdentity{}, false
 	}
 	return metadataIdentity(c), true
