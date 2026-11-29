@@ -37,6 +37,12 @@ var datePartModifiers = map[string]bool{
 	"minute": true, "hour": true, "day": true, "week": true, "month": true, "year": true,
 }
 
+// Bounds specified by the Sigma 2.1.0 time modifiers appendix.
+var datePartRanges = map[string][2]int{
+	"minute": {0, 59}, "hour": {0, 23}, "day": {1, 31},
+	"week": {1, 52}, "month": {1, 12},
+}
+
 var valueTransforms = map[string]bool{
 	"windash": true, "base64": true, "base64offset": true, "utf16le": true, "utf16be": true, "utf16": true,
 }
@@ -269,6 +275,27 @@ func (spec fieldSpec) validateValue(value any) string {
 			return "null is incompatible with these modifiers"
 		}
 		return ""
+	}
+	if limits, bounded := datePartRanges[spec.datePart]; bounded {
+		if !isNumber(value) {
+			return spec.datePart + " needs a numeric operand"
+		}
+		operand := spec.numericOperandText(value)
+		if operand == "" {
+			operand = canonicalDecimal(strings.TrimSpace(formatScalar(value)), b)
+		}
+		// These date parts never exceed two digits. Canonical exponents can
+		// therefore only be absent or 1; inspect them without expansion.
+		b.step(len(operand))
+		coefficient, exponent, hasExponent := strings.Cut(operand, "e")
+		valid := len(coefficient) <= 2 && (!hasExponent || exponent == "1")
+		n, err := strconv.Atoi(coefficient)
+		if hasExponent {
+			n *= 10
+		}
+		if !valid || err != nil || n < limits[0] || n > limits[1] {
+			return b.formatError("%s needs an integer between %d and %d", spec.datePart, limits[0], limits[1])
+		}
 	}
 	if spec.kind == kindExists {
 		if spec.field == "" {
