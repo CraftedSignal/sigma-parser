@@ -178,6 +178,9 @@ func parseFieldSpec(fieldWithMods string, budgets ...*parseBudget) (fieldSpec, [
 		case modifier == "neq":
 			spec.negated = true
 		case modifier == "expand":
+			if (spec.kind != kindString && spec.kind != kindRegex) || spec.datePart != "" {
+				fail("expand requires a string or regular expression")
+			}
 			spec.expand = true
 		default:
 			fail("unsupported modifier %q", raw)
