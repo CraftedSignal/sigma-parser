@@ -157,7 +157,7 @@ func parseFieldSpec(fieldWithMods string, budgets ...*parseBudget) (fieldSpec, [
 			}
 			spec.kind = kindFieldRef
 		case modifier == "contains", modifier == "startswith", modifier == "endswith":
-			if (spec.kind != kindString && spec.kind != kindRegex && spec.kind != kindFieldRef) || spec.compare != "" {
+			if (spec.kind != kindString && spec.kind != kindRegex && spec.kind != kindFieldRef) || spec.compare != "" || spec.datePart != "" {
 				fail("%s modifier does not apply to this value type", modifier)
 			}
 			spec.openStart = spec.openStart || modifier != "startswith"
