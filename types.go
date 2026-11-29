@@ -16,7 +16,7 @@ type Condition struct {
 	Negated           bool     // True if condition is negated (NOT)
 	CaseSensitive     bool     // True for |cased strings and for regexes without |i
 	Multiline         bool     // Regex |m: ^ and $ match at line breaks
-	DotAll            bool     // Regex |s: . also matches line breaks
+	DotAll            bool     // Regex . matches line breaks (|re|s or lowered string wildcards)
 	DatePart          string   // minute, hour, day, week, month or year: compare that part of a timestamp field
 	RequiresExpansion bool     // True if |expand placeholders require a processing pipeline
 	PipeStage         int      // Always 0 for Sigma (no pipeline stages)

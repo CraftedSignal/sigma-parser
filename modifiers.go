@@ -436,6 +436,12 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 		}
 		leaf := base
 		leaf.Operator, leaf.Value = stringMatch(variant)
+		// Sigma wildcards consume arbitrary characters, including line breaks.
+		// Authored regular expressions returned above retain their explicit flags.
+		if leaf.Operator == "matches" {
+			b.step(len(variant))
+			leaf.DotAll = variant.hasWildcards()
+		}
 		switch {
 		case leaf.Operator == "exists":
 			leaf.CaseSensitive = false
