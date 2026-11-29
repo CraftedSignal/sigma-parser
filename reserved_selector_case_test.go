@@ -18,8 +18,8 @@ func TestReservedNamedSelectorsPreserveTruth(t *testing.T) {
 		}{
 			{"all of them", func(v truthAssignment) bool { return v.a && v.b }},
 			{"1 of them", func(v truthAssignment) bool { return v.a || v.b }},
-			{"not all of them", func(v truthAssignment) bool { return !(v.a && v.b) }},
-			{"not 1 of them", func(v truthAssignment) bool { return !(v.a || v.b) }},
+			{"not all of them", func(v truthAssignment) bool { return !v.a || !v.b }},
+			{"not 1 of them", func(v truthAssignment) bool { return !v.a && !v.b }},
 			{"selection and " + name, func(v truthAssignment) bool { return v.a && v.b }},
 			{name, func(v truthAssignment) bool { return v.b }},
 			{"all of " + name + "*", func(v truthAssignment) bool { return v.b }},

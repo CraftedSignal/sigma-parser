@@ -96,11 +96,11 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 			}
 			_, duplicate := seen[key]
 			if scope == detectionScope {
-				switch {
-				case key == "condition":
+				switch key {
+				case "condition":
 					duplicate = seenCondition
 					seenCondition = true
-				case key == "timeframe":
+				case "timeframe":
 					duplicate = seenTimeframe
 					seenTimeframe = true
 				}
@@ -205,10 +205,10 @@ type yamlMapIndexKey struct {
 
 func orderedMapIndexKey(key string, scope yamlScope) yamlMapIndexKey {
 	if scope == detectionScope {
-		switch {
-		case key == "condition":
+		switch key {
+		case "condition":
 			return yamlMapIndexKey{control: "condition"}
-		case key == "timeframe":
+		case "timeframe":
 			return yamlMapIndexKey{control: "timeframe"}
 		}
 	}
