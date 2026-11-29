@@ -1,9 +1,5 @@
 package sigma
 
-import (
-	"strings"
-)
-
 // detectionItem holds the resolved match logic of a named search identifier.
 type detectionItem struct {
 	name       string
@@ -22,8 +18,7 @@ func resolveDetectionItems(detection orderedMap, budgets ...*parseBudget) (map[s
 	var errors []string
 	for _, entry := range detection {
 		b.step(1)
-		lower := strings.ToLower(entry.key)
-		if lower == "condition" || lower == "timeframe" {
+		if entry.key == "condition" || entry.key == "timeframe" {
 			continue
 		}
 		item, errs := resolveDetectionEntry(entry.key, entry.value, b)

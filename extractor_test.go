@@ -151,19 +151,21 @@ detection:
     condition: selection
     condition: selection
 `,
-		"case-insensitive duplicate condition key": `title: Duplicate condition
+		"duplicate condition-named selector key": `title: Duplicate condition
 detection:
     selection:
         Image: first.exe
     condition: selection
     Condition: selection
+    Condition: selection
 `,
-		"case-insensitive duplicate timeframe key": `title: Duplicate timeframe
+		"duplicate timeframe-named selector key": `title: Duplicate timeframe
 detection:
     selection:
         Image: first.exe
     condition: selection
     timeframe: 5m
+    Timeframe: 10m
     Timeframe: 10m
 `,
 	}
