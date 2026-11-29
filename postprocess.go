@@ -63,14 +63,21 @@ var comparisonOperators = map[string]bool{">": true, ">=": true, "<": true, "<="
 type conditionIdentity struct {
 	Field, Operator, ValueReference, DatePart, SourceField, NumberText, BoolValue      string
 	Negated, CaseSensitive, Multiline, DotAll, RequiresExpansion, IsComputed, NullTest bool
+	BinaryData, BinaryOperator, BinaryTransforms                                       string
+	HasBinary                                                                          bool
 	PipeStage                                                                          int
 }
 
 func metadataIdentity(c Condition) conditionIdentity {
-	return conditionIdentity{NumberText: c.NumberText, BoolValue: c.BoolValue, Field: c.Field, Operator: c.Operator, ValueReference: c.ValueReference,
+	identity := conditionIdentity{NumberText: c.NumberText, BoolValue: c.BoolValue, Field: c.Field, Operator: c.Operator, ValueReference: c.ValueReference,
 		DatePart: c.DatePart, SourceField: c.SourceField, Negated: c.Negated,
 		CaseSensitive: c.CaseSensitive, Multiline: c.Multiline, DotAll: c.DotAll,
 		RequiresExpansion: c.RequiresExpansion, IsComputed: c.IsComputed, NullTest: c.NullTest, PipeStage: c.PipeStage}
+	if c.BinaryValue != nil {
+		identity.HasBinary = true
+		identity.BinaryData, identity.BinaryOperator, identity.BinaryTransforms = c.BinaryValue.Base64, c.BinaryValue.Operator, c.BinaryValue.Transforms
+	}
+	return identity
 }
 
 // sameConditionGroup reports whether b, linked to a by OR, can join a's
@@ -127,6 +134,9 @@ type conditionKey struct {
 func conditionDedupKey(cond Condition, budgets ...*parseBudget) conditionKey {
 	b := budgetFrom(budgets)
 	metadata := metadataIdentity(cond)
+	if cond.BinaryValue != nil {
+		b.step(len(cond.BinaryValue.Base64) + len(cond.BinaryValue.Operator) + len(cond.BinaryValue.Transforms))
+	}
 	b.step(len(cond.NumberText) + len(cond.BoolValue) + len(cond.Field) + len(cond.Value) + len(cond.Operator) + len(cond.ValueReference) + len(cond.DatePart) + len(cond.SourceField) + 1)
 	b.output(len(cond.Field)) // possible lowercase field copy
 	metadata.Field = strings.ToLower(cond.Field)
@@ -139,7 +149,7 @@ func conditionDedupKey(cond Condition, budgets ...*parseBudget) conditionKey {
 		alternatives.WriteString(value)
 	}
 	value := cond.Value
-	if cond.NumberText != "" {
+	if cond.NumberText != "" || cond.BinaryValue != nil {
 		value = ""
 	} // exact numeric magnitude owns operand identity
 	return conditionKey{Metadata: metadata, Value: value, Alternatives: alternatives.String()}

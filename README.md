@@ -150,6 +150,25 @@ Non-Boolean values produce an error instead of silently
 behaving as false. Explicit nulls (including an empty `generate:`) are invalid;
 omitting the attribute retains the default false behavior.
 
+UTF-16 transformations retain an authoritative `Condition.BinaryValue` byte operand.
+This preserves already-accepted terminal charset transformations structurally;
+it does not guarantee backend support or Sigma validity. The SigmaHQ modifier
+guide advises against ending modifier chains with charset encoders.
+Its `base64` data is lossless through JSON, including empty byte strings, and its
+`operator` is one of `=`, `contains`, `startswith`, or `endswith` on the decoded
+bytes. `transforms` records canonical string modifiers in authored order. When
+this operand is present, consumers must use it instead of legacy `Value`,
+`Operator`, and regex flags; `Negated` and `CaseSensitive` still apply. Legacy
+fields remain available, but raw UTF-16 bytes in legacy strings can be replaced
+by JSON encoding and must not be used as the authoritative match operand.
+
+Binary leaves remain separate from plain string leaves and OR alternatives.
+Later Base64 transformations return ordinary text operands; Unicode re-encoding
+requires valid UTF-8 intermediate text rather than silently replacing invalid
+bytes. Modifiers still apply in order: `utf16le|windash` can expand a dash that
+appears in the transformed bytes, matching pySigma. Encoded keyword modifiers
+are unsupported; this byte representation applies to named fields.
+
 `ParseResult.Expression` and `SemanticQuery.Expression` carry the resolved
 Boolean groups, including OR between maps in a list and whole-group NOT.
 `Conditions` and `SemanticDetection.Conditions` are legacy flat projections;

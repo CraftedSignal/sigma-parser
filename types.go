@@ -25,6 +25,8 @@ type Condition struct {
 	Alternatives      []string // Multiple values grouped by OR on same field
 	IsComputed        bool     // Always false for Sigma (no computed fields)
 	SourceField       string   // Always empty for Sigma
+
+	BinaryValue *BinaryOperand `json:"binary_value,omitempty"` // Authoritative byte match for terminal UTF-16 transformations
 }
 
 // ParseResult holds the complete extraction result from a Sigma rule.

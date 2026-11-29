@@ -107,6 +107,11 @@ func (b *parseBudget) enter() func() {
 func (b *parseBudget) copyCondition(c Condition) {
 	b.step(len(c.NumberText) + len(c.BoolValue))
 	b.condition(1)
+	if c.BinaryValue != nil {
+		b.node(1)
+		b.step(len(c.BinaryValue.Base64) + len(c.BinaryValue.Transforms))
+		b.output(len(c.BinaryValue.Base64) + len(c.BinaryValue.Operator) + len(c.BinaryValue.Transforms))
+	}
 	b.node(1 + len(c.Alternatives))
 	b.output(len(c.NumberText) + len(c.BoolValue) + len(c.Field) + len(c.Operator) + len(c.Value) + len(c.ValueReference) + len(c.SourceField))
 	for _, value := range c.Alternatives {

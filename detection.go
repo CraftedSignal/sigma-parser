@@ -155,6 +155,7 @@ func flattenExpression(expression *Expression, negated bool, budgets ...*parseBu
 		}
 		condition := *expression.Condition
 		b.copyCondition(condition)
+		condition.BinaryValue = cloneBinaryOperand(condition.BinaryValue)
 		condition.LogicalOp = ""
 		if negated {
 			condition.Negated = !condition.Negated
