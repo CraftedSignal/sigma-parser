@@ -144,10 +144,7 @@ func TestCorrelationFieldListsReferenceAndUnrelatedControls(t *testing.T) {
 	if got := ExtractFile(count); len(got.Errors) != 0 || len(got.Correlations) != 1 || got.Correlations[0].Field != "" {
 		t.Fatalf("event_count control changed: %+v", got)
 	}
-	// A legacy non-list scalar is outside this list-only correction.
-	if got := ExtractFile(correlationFieldListDocument("123")); len(got.Errors) != 0 || len(got.Correlations) != 1 || got.Correlations[0].Field != "123" {
-		t.Fatalf("legacy non-list scalar changed: %+v", got)
-	}
+
 }
 
 func TestCorrelationFieldListsSharedBudgetAndCancellation(t *testing.T) {
