@@ -11,8 +11,16 @@ import (
 func TestExpansionPlaceholdersRejectValueTransformsInEitherOrder(t *testing.T) {
 	for _, tc := range []struct{ modifiers, value string }{
 		{"expand|base64", "%Servers%"},
+		{"expand|base64", "%审计%"},
+		{"expand|base64", "%name with space%"},
+		{"expand|base64", "%%Servers%"},
+		{"expand|base64", `\%plain%name%`},
+		{"expand|base64", `%A%-%审计%`},
 		{"expand|base64offset", "%Servers%"},
 		{"expand|utf16le", "%Servers%"},
+		{"utf16be|expand", "%Servers%"},
+		{"utf16|expand", "%Servers%"},
+		{"wide|expand", "%Servers%"},
 		{"expand|windash", "%Servers%"},
 		{"windash|expand", "%/Servers%"},
 	} {
@@ -56,8 +64,8 @@ func TestExpansionOrderPreservesRepresentableOperands(t *testing.T) {
 		{"cased|expand", "%Servers%", "%Servers%", true},
 		{"expand|cased", "%Servers%", "%Servers%", true},
 		{"expand|neq", "%Servers%", "%Servers%", true},
-		{"expand|base64", "literal", base64.StdEncoding.EncodeToString([]byte("literal")), true},
-		{"expand|base64", "", "", true},
+		{"expand|base64", "literal", base64.StdEncoding.EncodeToString([]byte("literal")), false},
+		{"expand|base64", "", "", false},
 		{"base64|expand", "%Servers%", base64.StdEncoding.EncodeToString([]byte("%Servers%")), false},
 	} {
 		rule := modifierRule("  sel: {Image|"+tc.modifiers+": '"+tc.value+"'}\n", "sel")
@@ -71,11 +79,50 @@ func TestExpansionOrderPreservesRepresentableOperands(t *testing.T) {
 			t.Errorf("%s JSON %s: %v", tc.modifiers, encoded, err)
 		}
 	}
-	for _, chain := range []string{"utf16be|expand", "utf16|expand", "base64offset|expand", "wide|expand"} {
+	for _, value := range []string{"%审计%", "%name with space%", "%%Servers%", `\%plain%name%`, `%A%-%审计%`} {
+		rule := modifierRule("  sel: {Image|base64|expand: '"+value+"'}\n", "sel")
+		want := base64.StdEncoding.EncodeToString([]byte(value))
+		for name, result := range map[string]*ParseResult{"extract": ExtractConditions(rule), "extract context": ExtractConditionsContext(context.Background(), rule)} {
+			if len(result.Errors) != 0 || len(result.Conditions) != 1 || result.Conditions[0].Value != want || result.Conditions[0].RequiresExpansion {
+				t.Errorf("%s base64|expand %q: %+v", name, value, result)
+			}
+		}
+		for name, result := range map[string]*SemanticQuery{"analyze": AnalyzeQuery(rule), "analyze context": AnalyzeQueryContext(context.Background(), rule)} {
+			if len(result.Errors) != 0 || len(result.Conditions) != 1 || result.Conditions[0].Value != want || result.Conditions[0].RequiresExpansion {
+				t.Errorf("%s base64|expand %q: %+v", name, value, result)
+			}
+		}
+	}
+	for _, chain := range []string{"base64offset|expand"} {
 		r := ExtractConditions(modifierRule("  sel: {Image|"+chain+": '%Servers%'}\n", "sel"))
 		if len(r.Errors) != 0 || len(r.Conditions) != 1 || r.Conditions[0].RequiresExpansion {
 			t.Errorf("%s should consume the placeholder before expand: %+v", chain, r)
 		}
+	}
+	mixedRule := modifierRule("  sel: {Image|expand: ['%A%', 'literal']}\n", "sel")
+	checkMixed := func(name string, conditions []Condition, errs []string) {
+		t.Helper()
+		if len(errs) != 0 || len(conditions) != 2 || !conditions[0].RequiresExpansion || conditions[1].RequiresExpansion {
+			t.Errorf("%s mixed placeholder metadata: errors=%v conditions=%+v", name, errs, conditions)
+			return
+		}
+		encoded, err := json.Marshal(conditions)
+		if err != nil || !strings.Contains(string(encoded), `"RequiresExpansion":true`) {
+			t.Errorf("%s mixed JSON %s: %v", name, encoded, err)
+		}
+	}
+	for name, result := range map[string]*ParseResult{"extract": ExtractConditions(mixedRule), "extract context": ExtractConditionsContext(context.Background(), mixedRule)} {
+		checkMixed(name, result.Conditions, result.Errors)
+	}
+	for name, result := range map[string]*SemanticQuery{"analyze": AnalyzeQuery(mixedRule), "analyze context": AnalyzeQueryContext(context.Background(), mixedRule)} {
+		checkMixed(name, result.Conditions, result.Errors)
+	}
+	for name, file := range map[string]*File{"file": ExtractFile(mixedRule), "file context": ExtractFileContext(context.Background(), mixedRule)} {
+		if len(file.Errors) != 0 || len(file.Rules) != 1 {
+			t.Errorf("%s mixed file: %+v", name, file)
+			continue
+		}
+		checkMixed(name, file.Rules[0].Conditions, file.Errors)
 	}
 	rule := modifierRule("  sel: {Image|expand|all: ['%A%', '%B%']}\n", "sel")
 	result := ExtractConditions(rule)

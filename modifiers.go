@@ -272,26 +272,44 @@ func fieldExpression(fieldWithMods string, raw any, budgets ...*parseBudget) (*E
 
 // expansionPlaceholders recognizes Sigma's percent-delimited placeholders.
 func expansionPlaceholders(value string) []string {
-	open := -1
 	var placeholders []string
-	for i := 0; i < len(value); i++ {
+	for i := 0; i < len(value); {
 		if value[i] != '%' {
+			i++
 			continue
 		}
-		if open >= 0 {
-			valid := i > open+1
-			for j := open + 1; valid && j < i; j++ {
-				valid = value[j] >= '!' && value[j] <= '~' && value[j] != '%'
-			}
-			if valid {
-				placeholders = append(placeholders, value[open:i+1])
-			}
-			open = -1
-		} else {
-			open = i
+		if isEscapedPercent(value, i) {
+			i++
+			continue
 		}
+		end := i + 1
+		for end < len(value) && (value[end] != '%' || isEscapedPercent(value, end)) {
+			end++
+		}
+		if end == len(value) || end == i+1 {
+			i++
+			continue
+		}
+		name := value[i+1 : end]
+		if !strings.ContainsAny(name, `\%`) {
+			placeholders = append(placeholders, value[i:end+1])
+			i = end + 1
+			continue
+		}
+		// Match SigmaString.insert_placeholders: an invalid opening percent is
+		// literal, and scanning resumes at the next character so a later percent
+		// can still begin a valid placeholder.
+		i++
 	}
 	return placeholders
+}
+
+func isEscapedPercent(value string, index int) bool {
+	backslashes := 0
+	for i := index - 1; i >= 0 && value[i] == '\\'; i-- {
+		backslashes++
+	}
+	return backslashes%2 == 1
 }
 
 func sameStrings(left, right []string) bool {
@@ -304,6 +322,23 @@ func sameStrings(left, right []string) bool {
 		}
 	}
 	return true
+}
+
+func sigmaStringExpansionPlaceholders(value sigmaString) []string {
+	var placeholders []string
+	for _, part := range value {
+		if part.wildcard == 0 {
+			placeholders = append(placeholders, expansionPlaceholders(part.text)...)
+		}
+	}
+	return placeholders
+}
+
+func authoredExpansionPlaceholders(value string, kind valueKind) []string {
+	if kind == kindString {
+		return sigmaStringExpansionPlaceholders(parseSigmaString(value))
+	}
+	return expansionPlaceholders(value)
 }
 
 // fieldValues retains whether values were authored as a list.
@@ -406,12 +441,14 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 	if value == nil {
 		return []Condition{{Field: spec.field, Operator: "exists", Value: "false", NullTest: true}}, nil
 	}
-	base := Condition{Field: spec.field, CaseSensitive: spec.cased, RequiresExpansion: spec.expand, DatePart: spec.datePart}
-	base.NumberText = spec.numericOperandText(value)
-	base.BoolValue = spec.booleanOperandText(value)
 	text := formatScalar(value)
 	b.step(len(text))
 	b.output(len(text))
+	base := Condition{Field: spec.field, CaseSensitive: spec.cased, RequiresExpansion: spec.expand, DatePart: spec.datePart}
+	expectedPlaceholders := authoredExpansionPlaceholders(text, spec.kind)
+	base.RequiresExpansion = spec.expand && len(expectedPlaceholders) > 0
+	base.NumberText = spec.numericOperandText(value)
+	base.BoolValue = spec.booleanOperandText(value)
 	b.node(strings.Count(text, "*") + strings.Count(text, "?") + 1)
 	switch spec.kind {
 	case kindRegex:
@@ -473,7 +510,6 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 		variants = []sigmaString{parseSigmaString(text)}
 	}
 	binary := false
-	expectedPlaceholders := expansionPlaceholders(text)
 	expandedAtBoundary := false
 	expansionMarkerRemains := false
 	applyExpansionBoundary := func() string {
@@ -489,7 +525,7 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 				length += len(part.text)
 			}
 			b.step(length)
-			actual := expansionPlaceholders(variant.literal())
+			actual := sigmaStringExpansionPlaceholders(variant)
 			if len(actual) == 0 {
 				if placeholderState == 1 {
 					return "a value-transform modifier produced inconsistent expansion placeholders"
