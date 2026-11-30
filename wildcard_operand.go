@@ -10,7 +10,7 @@ import (
 // one, including line breaks. Literal tokens match Value without interpreting
 // escapes or regex syntax. Condition.CaseSensitive and Negated still apply.
 // RequiresExpansion still requires a processing pipeline before matching.
-// Legacy regex fields are compatibility projections, not authoritative matches.
+// Legacy Operator and Value are compatibility projections, not authoritative matches.
 type WildcardOperand struct {
 	Tokens []WildcardToken `json:"tokens"`
 }

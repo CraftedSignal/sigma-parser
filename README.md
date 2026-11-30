@@ -183,7 +183,7 @@ or threshold semantics cannot be represented by the flat conditions without
 changing their meaning, `ParseResult.Warnings` and `SemanticQuery.Warnings`
 report that loss.
 
-Generated wildcard regex projections also carry authoritative `Condition.WildcardValue`
+Generated wildcard regex projections and all-star fielded string matches carry authoritative `Condition.WildcardValue`
 (`wildcard_value` in JSON). Its ordered `tokens` describe a whole-value Sigma
 string match: `kind: literal` matches `value` exactly without escape processing,
 `kind: star` matches zero or more Unicode characters, and `kind: any` matches
@@ -204,6 +204,15 @@ wildcard operand and retain their explicit regex semantics. Byte operands remain
 separate and do not receive string tokens. Wildcard operands remain separate
 from authored regex leaves and legacy OR alternatives. JSON and projection
 copies preserve token kind, literal contents, and ordering.
+
+A fielded `'*'`, `'**'`, or an empty string transformed by a positional
+modifier is a string wildcard match. Its legacy `Operator` and `Value` remain
+`exists` and `true`, but its `WildcardValue` tokens are authoritative. An
+explicit `Field|exists: true` has no such tokens and tests field presence,
+including a present null value. The target decides how to lower a wildcard
+string match for nulls. Existing consumers that interpret only the legacy
+fields must adopt `WildcardValue` to distinguish these predicates; old output
+without the metadata cannot be disambiguated retrospectively.
 
 This additive parser representation does not repair downstream evaluators or
 translators that ignore it. Such consumers must adopt the token contract or

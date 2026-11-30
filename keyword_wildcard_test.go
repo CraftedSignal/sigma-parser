@@ -66,7 +66,7 @@ func TestKeywordWildcardPreservesFieldedExistence(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 	c := r.Conditions[0]
-	if c.Field != "User" || c.Operator != "exists" || c.Value != "true" || c.WildcardValue != nil {
+	if c.Field != "User" || c.Operator != "exists" || c.Value != "true" || c.WildcardValue == nil || !reflect.DeepEqual(c.WildcardValue.Tokens, []WildcardToken{{Kind: "star"}}) {
 		t.Fatalf("fielded contract changed: %+v", c)
 	}
 }
