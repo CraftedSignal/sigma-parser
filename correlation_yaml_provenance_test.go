@@ -297,6 +297,50 @@ correlation:
 	}
 }
 
+func TestRootMergeMappingTagsAreCheckedOnlyForContributingCorrelations(t *testing.T) {
+	invalid := `defaults: &defaults !!str {correlation: {type: event_count, rules: [event_rule], timespan: 1h, condition: {gte: 1}}}
+<<: *defaults
+title: Count
+name: count
+`
+	invalidSequence := `defaults: &defaults !!str {correlation: {type: event_count, rules: [event_rule], timespan: 1h, condition: {gte: 1}}}
+<<: [*defaults]
+title: Count
+name: count
+`
+	for _, source := range []string{invalid, invalidSequence} {
+		for api, file := range map[string]*File{"file": ExtractFile(source), "context": ExtractFileContext(context.Background(), source)} {
+			if len(file.Errors) == 0 || len(file.Correlations) != 0 {
+				t.Errorf("%s accepted incompatible contributing root merge tag: %+v", api, file)
+			}
+		}
+	}
+	ordinary := `defaults: &defaults !!str {title: Ordinary, detection: {selection: {event: ok}, condition: selection}}
+<<: *defaults
+`
+	for api, errs := range map[string][]string{
+		"ExtractConditions": ExtractConditions(ordinary).Errors,
+		"AnalyzeQuery":      AnalyzeQuery(ordinary).Errors,
+	} {
+		if len(errs) != 0 {
+			t.Errorf("%s rejected ordinary tagged root merge: %v", api, errs)
+		}
+	}
+	overridden := `title: Event
+name: event_rule
+detection: {sel: {event: ok}, condition: sel}
+---
+defaults: &defaults !!str {correlation: {type: event_count, rules: [event_rule], timespan: 1h, condition: {gte: 1}}}
+<<: *defaults
+title: Count
+name: count
+correlation: {type: event_count, rules: [event_rule], timespan: 1h, condition: {gte: 2}}
+`
+	if file := ExtractFile(overridden); len(file.Errors) != 0 || len(file.Correlations) != 1 {
+		t.Fatalf("incompatible root merge source that is fully overridden rejected: %+v", file)
+	}
+}
+
 func TestCollectionOverlaysRetainMappingTagProvenance(t *testing.T) {
 	const rule = `title: Event
 name: event_rule

@@ -101,7 +101,13 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 				if err != nil {
 					return nil, err
 				}
-				for _, source := range sources {
+				rootSourceTags := rootCorrelationMergeSourceTags(node.Content[i+1], sources, scope, b)
+				for sourceIndex, source := range sources {
+					if scope == documentScope && sourceIndex < len(rootSourceTags) && rootSourceTags[sourceIndex] {
+						if index, contributes := sourceIndexForKey(source, "correlation", b); contributes {
+							source[index].valueTagConflict = true
+						}
+					}
 					for _, entry := range source {
 						b.step(1)
 						indexKey := orderedMapIndexKey(entry.key, scope)
@@ -226,6 +232,45 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 		}
 		return value, nil
 	}
+}
+
+func rootCorrelationMergeSourceTags(node *yaml.Node, sources []orderedMap, scope yamlScope, b *parseBudget) []bool {
+	if scope != documentScope {
+		return nil
+	}
+	resolved := resolvedYAMLNode(node)
+	badContainer := resolved == nil || resolved.Tag != "!!map"
+	if resolved != nil && resolved.Kind == yaml.SequenceNode {
+		badContainer = resolved.Tag != "!!seq"
+	}
+	bad := make([]bool, len(sources))
+	if resolved != nil && resolved.Kind == yaml.SequenceNode {
+		for i := range sources {
+			b.step(1)
+			itemTagBad := i >= len(resolved.Content)
+			if !itemTagBad {
+				item := resolvedYAMLNode(resolved.Content[i])
+				itemTagBad = item == nil || item.Kind != yaml.MappingNode || item.Tag != "!!map"
+			}
+			bad[i] = badContainer || itemTagBad
+		}
+	} else {
+		for i := range sources {
+			b.step(1)
+			bad[i] = badContainer
+		}
+	}
+	return bad
+}
+
+func sourceIndexForKey(source orderedMap, key string, b *parseBudget) (int, bool) {
+	for i := range source {
+		b.step(1)
+		if source[i].key == key {
+			return i, true
+		}
+	}
+	return 0, false
 }
 
 func validateYAMLMergeSourceTags(node *yaml.Node, scope yamlScope, b *parseBudget) error {
