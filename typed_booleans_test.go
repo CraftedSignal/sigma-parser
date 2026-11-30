@@ -78,7 +78,7 @@ func TestBooleanOperandRolesAndCombinations(t *testing.T) {
 		{"Flag: [true, 'true']", "2 of sel", ExpressionThreshold, []string{"true", ""}},
 		{"Flag|contains: [true, 'true']", "sel", ExpressionCondition, []string{""}},
 		{"Flag|exists: true", "sel", ExpressionCondition, []string{""}},
-		{"Flag|cased: true", "sel", ExpressionCondition, []string{""}},
+		{"Flag|cased: true", "sel", ExpressionCondition, []string{"true"}},
 		{"Flag: &bool TRUE", "sel", ExpressionCondition, []string{"true"}},
 	} {
 		result := ExtractConditions(modifierRule("  sel: {"+tc.entry+"}\n", tc.condition))
@@ -106,8 +106,61 @@ func TestBooleanOperandRolesAndCombinations(t *testing.T) {
 	}
 }
 
+func TestCasedBooleanAndStringOperandsRemainDistinct(t *testing.T) {
+	for _, values := range []string{"[true, 'true']", "['true', true]"} {
+		rule := modifierRule("  sel: {Flag|cased: "+values+"}\n", "sel")
+		result := ExtractConditions(rule)
+		leaves := expressionLeaves(result.Expression)
+		if len(result.Errors) != 0 || len(leaves) != 2 || len(result.Conditions) != 2 {
+			t.Errorf("%s: errors=%v leaves=%+v conditions=%+v", values, result.Errors, leaves, result.Conditions)
+			continue
+		}
+		want := []string{"true", ""}
+		if strings.HasPrefix(values, "['true'") {
+			want = []string{"", "true"}
+		}
+		if leaves[0].BoolValue != want[0] || leaves[1].BoolValue != want[1] {
+			t.Errorf("%s: lost authored operand types: %+v", values, leaves)
+		}
+		encoded, err := json.Marshal(leaves)
+		if err != nil || !strings.Contains(string(encoded), `"bool_value":"true"`) {
+			t.Errorf("%s: missing Boolean JSON provenance in %s: %v", values, encoded, err)
+		}
+	}
+	rule := modifierRule("  sel: {Flag|cased: [true, 'true']}\n", "sel")
+	for name, result := range map[string]*ParseResult{"extract": ExtractConditions(rule), "extract context": ExtractConditionsContext(context.Background(), rule)} {
+		leaves := expressionLeaves(result.Expression)
+		if len(result.Errors) != 0 || len(leaves) != 2 || leaves[0].BoolValue != "true" || leaves[1].BoolValue != "" {
+			t.Errorf("%s: %+v", name, result)
+		}
+	}
+	for name, result := range map[string]*SemanticQuery{"analyze": AnalyzeQuery(rule), "analyze context": AnalyzeQueryContext(context.Background(), rule)} {
+		leaves := expressionLeaves(semanticModifierExpression(result.Expression))
+		if len(result.Errors) != 0 || len(leaves) != 2 || leaves[0].BoolValue != "true" || leaves[1].BoolValue != "" {
+			t.Errorf("%s: %+v", name, result)
+		}
+	}
+	for name, file := range map[string]*File{"file": ExtractFile(rule), "file context": ExtractFileContext(context.Background(), rule)} {
+		if len(file.Errors) != 0 || len(file.Rules) != 1 {
+			t.Errorf("%s: %+v", name, file)
+			continue
+		}
+		leaves := expressionLeaves(file.Rules[0].Expression)
+		if len(leaves) != 2 || leaves[0].BoolValue != "true" || leaves[1].BoolValue != "" {
+			t.Errorf("%s leaves: %+v", name, leaves)
+		}
+	}
+	for _, entry := range []string{"Flag|cased: true", "Flag|cased|neq: true"} {
+		r := ExtractConditions(modifierRule("  sel: {"+entry+"}\n", "sel"))
+		leaves := expressionLeaves(r.Expression)
+		if len(r.Errors) != 0 || len(leaves) != 1 || leaves[0].BoolValue != "true" || !leaves[0].CaseSensitive {
+			t.Errorf("%s: %+v", entry, r)
+		}
+	}
+}
+
 func TestBooleanOperandReferencedCorrelation(t *testing.T) {
-	doc := "title: Event\nname: event_rule\nlogsource: {category: process_creation}\ndetection:\n  sel: {Flag: [true, 'true']}\n  condition: sel\n---\ntitle: Count\ncorrelation:\n  type: event_count\n  rules: [event_rule]\n  timespan: 5m\n  condition: {gte: 2}\n"
+	doc := "title: Event\nname: event_rule\nlogsource: {category: process_creation}\ndetection:\n  sel: {Flag|cased: [true, 'true']}\n  condition: sel\n---\ntitle: Count\ncorrelation:\n  type: event_count\n  rules: [event_rule]\n  timespan: 5m\n  condition: {gte: 2}\n"
 	f := ExtractFileContext(context.Background(), doc)
 	if len(f.Errors) != 0 || len(f.Correlations) != 1 || len(f.Correlations[0].Rules) != 1 || f.Correlations[0].Rules[0].Rule == nil {
 		t.Fatalf("correlation: %+v", f)
