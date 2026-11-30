@@ -183,7 +183,7 @@ func TestRegexFlagsAndTimeModifiers(t *testing.T) {
 		t.Fatalf("expected multiline and dotall aliases, got %+v", c)
 	}
 	leaves = expressionLeaves(mustFieldExpression(t, "Payload|re|startswith", "a|b"))
-	if leaves[0].Value != "^(?:a|b)" {
+	if leaves[0].Value != `\A(?:a|b)` {
 		t.Fatalf("startswith should anchor the regex start, got %q", leaves[0].Value)
 	}
 
