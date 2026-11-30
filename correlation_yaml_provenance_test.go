@@ -17,6 +17,11 @@ func TestCorrelationRequiresAuthoredStringProvenance(t *testing.T) {
 		{"date group by", strings.Replace(baseCorr, "[Host]", "[2024-01-02]", 1), false},
 		{"explicit string date", strings.Replace(baseCorr, "[Host]", "[!!str 2024-01-02]", 1), true},
 		{"boolean rules", strings.Replace(baseCorr, "[event_rule]", "[true]", 1), false},
+		{"incompatible rules sequence tag", strings.Replace(baseCorr, "[event_rule]", "!!str [event_rule]", 1), false},
+		{"explicit sequence tag", strings.Replace(baseCorr, "[event_rule]", "!!seq [event_rule]", 1), true},
+		{"incompatible group-by sequence tag", strings.Replace(baseCorr, "[Host]", "!!str [Host]", 1), false},
+		{"incompatible condition mapping tag", strings.Replace(baseCorr, "condition: {field:", "condition: !!str {field:", 1), false},
+		{"incompatible correlation mapping tag", strings.Replace(baseCorr, "correlation:\n", "correlation: !!str\n", 1), false},
 		{"integer field", strings.Replace(baseCorr, "field: User", "field: 12", 1), false},
 		{"timestamp field", strings.Replace(baseCorr, "field: User", "field: 2024-01-02", 1), false},
 		{"integer alias key", strings.Replace(baseCorr, "group-by: [Host]", "group-by: [Host]\n  aliases: {1: {event_rule: Host}}", 1), false},
@@ -50,7 +55,6 @@ func TestCorrelationLookupIdentityUsesAuthoredStringTag(t *testing.T) {
 	for _, replacement := range []struct{ old, new string }{
 		{"name: event_rule", "name: 2024-01-02"},
 		{"name: count", "name: true"},
-		{"title: Count", "title: 2024-01-02"},
 	} {
 		source := "title: Event\nname: event_rule\ndetection: {sel: {event: ok}, condition: sel}\n---\ntitle: Count\nname: count\ncorrelation: {type: event_count, rules: [event_rule], timespan: 1h, condition: {gte: 2}}\n"
 		if replacement.old == "title: Count" {
@@ -106,6 +110,28 @@ func TestTimestampDecodeKeepsDetectionValueAndRecordsTag(t *testing.T) {
 	}
 }
 
+func TestLargeOrdinaryDetectionArrayDoesNotConsumeCorrelationTagBudget(t *testing.T) {
+	const count = 34000
+	var source strings.Builder
+	source.Grow(count * 12)
+	source.WriteString("title: Large rule\nfalsepositives: [")
+	for i := 0; i < count; i++ {
+		if i > 0 {
+			source.WriteByte(',')
+		}
+		source.WriteString("ordinary")
+	}
+	source.WriteString("]\ndetection: {selection: {event: ok}, condition: selection}\n")
+	for api, errs := range map[string][]string{
+		"ExtractConditions": ExtractConditions(source.String()).Errors,
+		"AnalyzeQuery":      AnalyzeQuery(source.String()).Errors,
+	} {
+		if len(errs) != 0 {
+			t.Errorf("%s rejected ordinary detection list: %v", api, errs)
+		}
+	}
+}
+
 func TestCollectionOverlayPreservesIdentityTagProvenance(t *testing.T) {
 	base := `action: global
 level: medium
@@ -114,7 +140,7 @@ title: Event
 detection: {sel: {event: ok}, condition: sel}
 ---
 action: repeat
-title: 2024-01-02
+name: true
 ---
 title: Referenced
 name: event_rule
@@ -125,10 +151,110 @@ name: count
 correlation: {type: event_count, rules: [event_rule], timespan: 1h, condition: {gte: 2}}
 `
 	if file := ExtractFile(base); len(file.Errors) == 0 || len(file.Rules) != 0 || len(file.Correlations) != 0 {
-		t.Fatalf("timestamp title override was accepted as a lookup identity: %+v", file)
+		t.Fatalf("boolean name override was accepted as a lookup identity: %+v", file)
 	}
-	valid := strings.Replace(base, "title: 2024-01-02", "title: !!str 2024-01-02", 1)
+	valid := strings.Replace(base, "name: true", "name: !!str true", 1)
 	if file := ExtractFile(valid); len(file.Errors) != 0 || len(file.Rules) != 2 || len(file.Correlations) != 1 {
 		t.Fatalf("explicit string title was lost in collection overlay: %+v", file)
+	}
+}
+
+func TestRecursiveCollectionOverlayCannotLaunderAliasKeyTag(t *testing.T) {
+	for _, key := range []struct{ source, text string }{
+		{"true", "true"},
+		{"1", "1"},
+		{"2024-01-02", "2024-01-02"},
+	} {
+		base := "title: Event\nname: event_rule\ndetection: {sel: {event: ok}, condition: sel}\n---\naction: global\ncorrelation:\n  aliases: {" + key.source + ": {event_rule: Host}}\n---\ntitle: Count\nname: count\ncorrelation:\n  type: event_count\n  rules: [event_rule]\n  timespan: 1h\n  group-by: [\"" + key.text + "\"]\n  condition: {gte: 2}\n  aliases: {\"" + key.text + "\": {}}\n"
+		partial := ExtractFile(base)
+		if len(partial.Errors) == 0 || len(partial.Correlations) != 0 {
+			t.Errorf("partial overlay laundered %q alias key: %+v", key.source, partial)
+		}
+		completeSource := strings.Replace(base, "{\""+key.text+"\": {}}", "{\""+key.text+"\": {event_rule: Host}}", 1)
+		complete := ExtractFile(completeSource)
+		if len(complete.Errors) != 0 || len(complete.Correlations) != 1 {
+			t.Errorf("complete string override of %q alias key failed: %+v", key.source, complete)
+		}
+	}
+}
+
+func TestCollectionOverlayRetainsBothConflictingAliasKeyTags(t *testing.T) {
+	for _, pair := range []struct{ global, local string }{
+		{"\"true\"", "true"},
+		{"true", "\"true\""},
+	} {
+		source := "title: Event\nname: event_rule\ndetection: {sel: {event: ok}, condition: sel}\n---\naction: global\ncorrelation:\n  aliases: {" + pair.global + ": {event_rule: Host}}\n---\ntitle: Count\nname: count\ncorrelation:\n  type: event_count\n  rules: [event_rule]\n  timespan: 1h\n  group-by: [\"true\"]\n  condition: {gte: 2}\n  aliases: {" + pair.local + ": {another_rule: OtherHost}}\n"
+		file := ExtractFile(source)
+		if len(file.Errors) == 0 || len(file.Correlations) != 0 {
+			t.Errorf("partial overlay lost conflicting key tags %s -> %s: %+v", pair.global, pair.local, file)
+		}
+	}
+}
+
+func TestCorrelationMergedAliasKeysRejectTypedConflicts(t *testing.T) {
+	for _, aliases := range []string{
+		"{<<: *defaults, \"true\": {event_rule: OtherHost}}",
+		"{\"true\": {event_rule: OtherHost}, <<: *defaults}",
+		"{<<: [*defaults, *more]}",
+	} {
+		defaults := "defaults: &defaults {true: {event_rule: Host}}"
+		if strings.Contains(aliases, "*more") {
+			defaults += "\n        more: &more {\"true\": {event_rule: OtherHost}}"
+		}
+		source := "title: Event\nname: event_rule\ndetection: {sel: {event: ok}, condition: sel}\n---\ntitle: Count\nname: count\ncorrelation:\n  type: event_count\n  rules: [event_rule]\n  timespan: 1h\n  " + defaults + "\n  aliases: " + aliases + "\n  condition: {gte: 2}\n"
+		file := ExtractFile(source)
+		if len(file.Errors) == 0 || len(file.Correlations) != 0 {
+			t.Errorf("typed merge collision accepted for aliases %s: %+v", aliases, file)
+		}
+	}
+	valid := `title: Event
+name: event_rule
+detection: {sel: {event: ok}, condition: sel}
+---
+title: Count
+name: count
+correlation:
+  type: event_count
+  rules: [event_rule]
+  timespan: 1h
+  group-by: [peer]
+  condition: {gte: 2}
+  peerDefaults: &defaults {peer: {event_rule: Host}}
+  aliases: {<<: *defaults, peer: {event_rule: OtherHost}}
+`
+	if file := ExtractFile(valid); len(file.Errors) != 0 || len(file.Correlations) != 1 {
+		t.Fatalf("same-tag explicit merge override rejected: %+v", file)
+	}
+}
+
+func TestCorrelationAliasMappingsRequireMappingTags(t *testing.T) {
+	source := strings.Replace(correlationFieldListDocument("User"), "condition:\n", "aliases: {peer: {event_rule: Host}}\n    condition:\n", 1)
+	for _, invalid := range []string{
+		strings.Replace(source, "aliases: {peer:", "aliases: !!str {peer:", 1),
+		strings.Replace(source, "peer: {event_rule:", "peer: !!str {event_rule:", 1),
+	} {
+		for api, file := range map[string]*File{"file": ExtractFile(invalid), "context": ExtractFileContext(context.Background(), invalid)} {
+			if len(file.Errors) == 0 || len(file.Correlations) != 0 {
+				t.Errorf("%s accepted incompatible alias mapping tag: %+v", api, file)
+			}
+		}
+	}
+}
+
+func TestCorrelationStringListsRequireSequenceNodeTag(t *testing.T) {
+	for _, source := range []string{
+		strings.Replace(correlationFieldListDocument("[User]"), "[User]", "!!str [User]", 1),
+		strings.Replace(correlationFieldListDocument("[User]"), "[User]", "!!map [User]", 1),
+		strings.Replace(correlationFieldListDocument("[User]"), "[User]", "!custom [User]", 1),
+	} {
+		for api, file := range map[string]*File{"file": ExtractFile(source), "context": ExtractFileContext(context.Background(), source)} {
+			if len(file.Errors) == 0 || len(file.Correlations) != 0 {
+				t.Errorf("%s accepted incompatible condition.field sequence tag: %+v", api, file)
+			}
+		}
+	}
+	valid := strings.Replace(correlationFieldListDocument("[User]"), "[User]", "!!seq [User]", 1)
+	if file := ExtractFile(valid); len(file.Errors) != 0 || len(file.Correlations) != 1 {
+		t.Fatalf("explicit !!seq list tag rejected: %+v", file)
 	}
 }

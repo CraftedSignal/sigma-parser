@@ -171,19 +171,8 @@ func invalidIdentityStrings(document orderedMap, budgets ...*parseBudget) []stri
 			}
 		}
 	}
-	name, _ := document.get("name")
-	id, _ := document.get("id")
-	if !nonEmptyString(name) && !nonEmptyString(id) {
-		if entry, present := document.entry("title"); present {
-			if _, isString := entry.value.(string); !isString || entry.valueTag != "!!str" {
-				errs = append(errs, b.formatError("correlation identity field %q must be a string", "title"))
-			}
-		}
-	}
 	return errs
 }
-
-func nonEmptyString(value any) bool { text, ok := value.(string); return ok && text != "" }
 
 func correlationWarnings(correlations []*Correlation, budgets ...*parseBudget) []string {
 	b := budgetFrom(budgets)
@@ -304,8 +293,9 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 	fail := func(format string, args ...any) {
 		errs = append(errs, b.formatError("correlation %q: ", label)+b.formatError(format, args...))
 	}
-	section, ok := mustGet(document, "correlation").(orderedMap)
-	if !ok {
+	sectionEntry, hasSection := document.entry("correlation")
+	section, ok := sectionEntry.value.(orderedMap)
+	if !hasSection || !ok || sectionEntry.valueTag != "!!map" {
 		fail("correlation must be a mapping")
 		return c, nil, errs
 	}
@@ -380,9 +370,10 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 	if entry, present := section.entry("field"); present {
 		readField(entry, "field")
 	}
-	if raw, ok := section.get("condition"); ok {
+	if conditionEntry, ok := section.entry("condition"); ok {
+		raw := conditionEntry.value
 		condition, isMap := raw.(orderedMap)
-		if !isMap {
+		if !isMap || conditionEntry.valueTag != "!!map" {
 			fail("condition must be a mapping of comparisons")
 		}
 		seenConditionField := false
@@ -394,6 +385,11 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 				}
 				seenConditionField = true
 				if fields, isList := entry.value.([]any); c.Type == CorrelationValueCount && isList {
+					if entry.valueTag != "!!seq" {
+						fieldListRejected = true
+						fail("value_count condition.field list must have a YAML sequence tag")
+						continue
+					}
 					valid := len(fields) > 0
 					for i, rawField := range fields {
 						b.step(1)
@@ -451,19 +447,20 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 		fail("%s takes no field", c.Type)
 	}
 
-	if raw, ok := section.get("aliases"); ok {
+	if aliasesEntry, ok := section.entry("aliases"); ok {
+		raw := aliasesEntry.value
 		aliases, isMap := raw.(orderedMap)
-		if !isMap {
+		if !isMap || aliasesEntry.valueTag != "!!map" {
 			fail("aliases must be a mapping")
 		}
 		c.Aliases = map[string]map[string]string{}
 		for _, alias := range aliases {
 			b.step(1)
-			if alias.keyTag != "!!str" {
+			if alias.keyTag != "!!str" || alias.keyTagConflict {
 				fail("alias keys must be strings")
 			}
 			fields, isMap := alias.value.(orderedMap)
-			if !isMap {
+			if !isMap || alias.valueTag != "!!map" {
 				fail("alias %q must map rule names to fields", alias.key)
 				continue
 			}
@@ -471,7 +468,7 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 			for _, field := range fields {
 				b.step(1)
 				value, isString := field.value.(string)
-				if field.keyTag != "!!str" {
+				if field.keyTag != "!!str" || field.keyTagConflict {
 					fail("alias %q rule names must be strings", alias.key)
 				}
 				if !isString || field.valueTag != "!!str" {
@@ -499,6 +496,9 @@ func correlationStringValues(entry mapEntry, budgets ...*parseBudget) ([]string,
 		b.output(len(value))
 		return []string{value}, true
 	case []any:
+		if entry.valueTag != "!!seq" {
+			return nil, false
+		}
 		b.node(len(value))
 		fields := make([]string, 0, len(value))
 		valid := true

@@ -10,11 +10,12 @@ import (
 
 // mapEntry is one key/value pair of a YAML mapping.
 type mapEntry struct {
-	key          string
-	value        any
-	keyTag       string
-	valueTag     string
-	sequenceTags []string
+	key            string
+	value          any
+	keyTag         string
+	valueTag       string
+	sequenceTags   []string
+	keyTagConflict bool
 }
 
 // orderedMap is a YAML mapping decoded in document order. Sigma ANDs the
@@ -57,6 +58,8 @@ const (
 	numericScope
 	correlationScope
 	correlationConditionScope
+	correlationAliasesScope
+	correlationAliasFieldsScope
 )
 
 func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, error) {
@@ -98,7 +101,12 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 					for _, entry := range source {
 						b.step(1)
 						indexKey := orderedMapIndexKey(entry.key, scope)
-						if _, exists := outIndex[indexKey]; !exists {
+						if index, exists := outIndex[indexKey]; exists {
+							if tracksKeyTagConflicts(scope) && out[index].keyTag != entry.keyTag {
+								out[index].keyTagConflict = true
+							}
+							out[index].keyTagConflict = out[index].keyTagConflict || entry.keyTagConflict
+						} else {
 							outIndex[indexKey] = len(out)
 							out = append(out, entry)
 						}
@@ -138,14 +146,21 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 				}
 			case correlationScope:
 				childScope = ordinaryScope
-				if key == "condition" {
+				switch key {
+				case "condition":
 					childScope = correlationConditionScope
+				case "aliases":
+					childScope = correlationAliasesScope
 				}
 			case correlationConditionScope:
 				childScope = numericScope
 				if key == "field" {
 					childScope = ordinaryScope
 				}
+			case correlationAliasesScope:
+				childScope = correlationAliasFieldsScope
+			case correlationAliasFieldsScope:
+				childScope = ordinaryScope
 			}
 			value, err := decodeOrderedScope(node.Content[i+1], b, childScope)
 			if err != nil {
@@ -156,7 +171,7 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 			for sequenceNode != nil && sequenceNode.Kind == yaml.AliasNode {
 				sequenceNode = sequenceNode.Alias
 			}
-			if sequenceNode != nil && sequenceNode.Kind == yaml.SequenceNode {
+			if retainSequenceTags(scope, key) && sequenceNode != nil && sequenceNode.Kind == yaml.SequenceNode {
 				b.node(len(sequenceNode.Content))
 				entry.sequenceTags = make([]string, len(sequenceNode.Content))
 				for j, item := range sequenceNode.Content {
@@ -168,6 +183,9 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 			if duplicate && scope == correlationConditionScope && key == "field" {
 				out = append(out, entry)
 			} else if index, exists := outIndex[indexKey]; exists {
+				if tracksKeyTagConflicts(scope) {
+					entry.keyTagConflict = entry.keyTagConflict || out[index].keyTagConflict || out[index].keyTag != entry.keyTag
+				}
 				out[index] = entry
 			} else {
 				outIndex[indexKey] = len(out)
@@ -204,6 +222,20 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 		}
 		return value, nil
 	}
+}
+
+func tracksKeyTagConflicts(scope yamlScope) bool {
+	return scope == correlationAliasesScope || scope == correlationAliasFieldsScope
+}
+
+func retainSequenceTags(scope yamlScope, key string) bool {
+	if scope == correlationConditionScope {
+		return key == "field"
+	}
+	if scope == correlationScope {
+		return key == "rules" || key == "group-by"
+	}
+	return false
 }
 
 func effectiveYAMLTag(node *yaml.Node) string {
