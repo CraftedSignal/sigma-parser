@@ -41,7 +41,7 @@ func TestCorrelationFieldListsSingletonIdentity(t *testing.T) {
 	c := scalar.Correlations[0]
 	if c.Field != "User" || c.Type != CorrelationValueCount || c.Timespan != "1h" ||
 		!reflect.DeepEqual(c.GroupBy, []string{"Host"}) ||
-		!reflect.DeepEqual(c.Conditions, []CorrelationCondition{{Operator: "gte", Value: 2}}) ||
+		!reflect.DeepEqual(c.Conditions, []CorrelationCondition{{Operator: "gte", Value: 2, NumberText: "2"}}) ||
 		len(c.Rules) != 1 || c.Rules[0].Name != "event_rule" || c.Rules[0].Rule == nil ||
 		len(c.Rules[0].Rule.Conditions) != 1 || c.Rules[0].Rule.Conditions[0].NumberText != "1" {
 		t.Fatalf("scalar identity/reference control: %+v", c)

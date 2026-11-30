@@ -45,8 +45,19 @@ func TestLargeIntegersKeepTheirDigits(t *testing.T) {
 	}
 }
 
-func TestCorrelationRejectsNonFiniteOrInexactFloat64Thresholds(t *testing.T) {
-	for _, threshold := range []string{"9007199254740993", ".inf", ".nan"} {
+func TestCorrelationPreservesLargeThresholdAndRejectsNonFiniteValues(t *testing.T) {
+	input := "name: r\ndetection:\n  sel: {A: 1}\n  condition: sel\n---\ntitle: c\ncorrelation:\n" +
+		"  type: event_count\n  rules: [r]\n  timespan: 5m\n  condition: {gte: 9007199254740993.0}\n"
+	file := ExtractFile(input)
+	if len(file.Errors) != 0 || len(file.Correlations) != 1 {
+		t.Fatalf("exact integer threshold was rejected: %+v", file)
+	}
+	condition := file.Correlations[0].Conditions[0]
+	if condition.NumberText != "9007199254740993" || condition.Value != 9007199254740992 {
+		t.Fatalf("exact integer or compatibility projection unexpected: %+v", condition)
+	}
+
+	for _, threshold := range []string{".inf", ".nan"} {
 		input := "name: r\ndetection:\n  sel: {A: 1}\n  condition: sel\n---\ntitle: c\ncorrelation:\n" +
 			"  type: event_count\n  rules: [r]\n  timespan: 5m\n  condition: {gte: " + threshold + "}\n"
 		file := ExtractFile(input)
@@ -59,5 +70,14 @@ func TestCorrelationRejectsNonFiniteOrInexactFloat64Thresholds(t *testing.T) {
 		if _, err := json.Marshal(file); err != nil {
 			t.Errorf("error result for threshold %s is not JSON-serializable: %v", threshold, err)
 		}
+	}
+}
+
+func TestCorrelationRejectsInexactIntegerThreshold(t *testing.T) {
+	input := "name: r\ndetection:\n  sel: {A: 1}\n  condition: sel\n---\ntitle: c\ncorrelation:\n" +
+		"  type: event_count\n  rules: [r]\n  timespan: 5m\n  condition: {gte: 9007199254740993}\n"
+	file := ExtractFile(input)
+	if len(file.Errors) == 0 || len(file.Correlations) != 0 {
+		t.Fatalf("inexact integer threshold silently accepted: %+v", file)
 	}
 }

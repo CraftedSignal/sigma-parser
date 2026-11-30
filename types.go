@@ -193,7 +193,15 @@ type CorrelationRule struct {
 // CorrelationCondition compares a correlation's value with a threshold.
 type CorrelationCondition struct {
 	Operator string // gt, gte, lt, lte, eq or neq
-	Value    float64
+	// Value is the legacy float64 projection and may be rounded. Consumers
+	// that require the authored decimal threshold must use NumberText whenever
+	// it is non-empty; NumberText is the exact canonical JSON number.
+	Value float64
+	// NumberText is the exact canonical JSON number from an authored numeric
+	// threshold. It is additive in JSON and authoritative over Value. Adding
+	// this field can break callers that construct CorrelationCondition with an
+	// unkeyed Go composite literal.
+	NumberText string `json:"number_text,omitempty"`
 }
 
 // GroupByFor returns the group-by fields of the given referenced rule, with

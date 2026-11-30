@@ -14,6 +14,19 @@ for existing readers. Consumers lowering Sigma to a target should check
 `NullTest` first and decide how that target represents a Sigma null test.
 `Field|neq: null` and `condition: not sel` retain whole-entry negation.
 
+Correlation thresholds now expose `CorrelationCondition.NumberText` and JSON's
+`number_text` field with the exact canonical number from the YAML source.
+`CorrelationCondition.Value` remains a `float64` compatibility projection and
+can be rounded; use `NumberText` whenever it is non-empty. Precision-changing
+thresholds whose normalized decimal differs from the float projection add a
+file warning to help existing consumers find places where they still rely on
+`Value`. Implicit integer-form thresholds that cannot be represented exactly
+as `float64` remain errors; explicitly tagged `!!float` values retain float
+semantics even when their source digits look like an integer. Adding
+`NumberText` is additive for JSON and keyed Go
+literals, but callers using unkeyed `CorrelationCondition` literals must add
+the new field or switch to keyed literals.
+
 For Boolean groups, use `ParseResult.Expression` or
 `SemanticQuery.Expression`. The legacy `Conditions` projections cannot encode
 arbitrary parentheses, though they retain each leaf's modifier metadata.

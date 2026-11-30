@@ -10,13 +10,13 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// numberScalar exists only for detection operands. text is captured from the
-// YAML tag and source before any legacy float conversion. Immutable text can
-// be shared internally; each exported condition occurrence is charged by
-// copyCondition, including the authoritative numeric operand.
+// numberScalar preserves the source and YAML tag before any legacy float
+// conversion. Immutable text can be shared internally; each exported
+// occurrence is charged against its consumer's output budget.
 type numberScalar struct {
 	text, legacy string
 	nonfinite    bool // valid YAML, representable only when the modifier consumes text
+	integer      bool // authored in a lexical integer form, even if YAML tags it as a float
 }
 
 type scalarIdentity struct{ text, number, boolean string }
@@ -40,6 +40,10 @@ func decodeNumber(node *yaml.Node, b *parseBudget) (numberScalar, error) {
 		raw = strings.ReplaceAll(raw, "_", "")
 	}
 	var text, legacy string
+	// yaml_order's legacy large-integer fallback only treated plain implicit
+	// float-tagged integer text as an integer. Explicitly tagged !!float values
+	// remain float thresholds regardless of their lexical digits.
+	integerForm := node.Tag == "!!int" || (node.Tag == "!!float" && node.Style == 0 && lexicalInteger(raw))
 	if node.Tag == "!!int" {
 		unsigned := raw
 		if len(raw) > 0 && (raw[0] == '+' || raw[0] == '-') {
@@ -54,7 +58,7 @@ func decodeNumber(node *yaml.Node, b *parseBudget) (numberScalar, error) {
 			// Decimal coefficients need no big integer conversion at all.
 			legacy = strings.TrimPrefix(raw, "+")
 			text = canonicalDecimal(raw, b)
-			return numberScalar{text: text, legacy: legacy}, nil
+			return numberScalar{text: text, legacy: legacy, integer: true}, nil
 		}
 		// Base conversion uses bounded big integer arithmetic. Reserve its digit
 		// storage, decimal rendering and conservative quadratic work before parsing.
@@ -94,7 +98,25 @@ func decodeNumber(node *yaml.Node, b *parseBudget) (numberScalar, error) {
 			legacy = text
 		}
 	}
-	return numberScalar{text: text, legacy: legacy}, nil
+	return numberScalar{text: text, legacy: legacy, integer: integerForm}, nil
+}
+
+func lexicalInteger(raw string) bool {
+	if raw == "" {
+		return false
+	}
+	if raw[0] == '+' || raw[0] == '-' {
+		raw = raw[1:]
+	}
+	if raw == "" {
+		return false
+	}
+	for _, digit := range raw {
+		if (digit < '0' || digit > '9') && digit != '_' {
+			return false
+		}
+	}
+	return true
 }
 
 // canonicalDecimal expresses an exact decimal as an unsigned digit coefficient

@@ -72,7 +72,7 @@ func TestExtractFileChainedCorrelation(t *testing.T) {
 	}
 	inner := outer.Rules[0].Correlation
 	if outer.Rules[0].Name != "multiple_failed_login" || inner == nil || inner.Type != CorrelationEventCount ||
-		len(inner.Conditions) != 1 || inner.Conditions[0] != (CorrelationCondition{Operator: "gte", Value: 10}) {
+		len(inner.Conditions) != 1 || inner.Conditions[0] != (CorrelationCondition{Operator: "gte", Value: 10, NumberText: "1e1"}) {
 		t.Fatalf("unexpected first reference %+v", outer.Rules[0])
 	}
 	failed := inner.Rules[0].Rule
@@ -113,7 +113,7 @@ detection:
     condition:
         field: User
         gte: 100`, Correlation{Type: CorrelationValueCount, Field: "User", GroupBy: []string{"ComputerName", "WorkstationName"},
-			Timespan: "1d", Conditions: []CorrelationCondition{{"gte", 100}}}},
+			Timespan: "1d", Conditions: []CorrelationCondition{{Operator: "gte", Value: 100, NumberText: "1e2"}}}},
 		"value_sum range": {`correlation:
     type: value_sum
     rules: website_access
@@ -123,7 +123,7 @@ detection:
         field: bytes_sent
         gt: 1000000
         lte: 2000000.5`, Correlation{Type: CorrelationValueSum, Field: "bytes_sent", GroupBy: []string{"SourceIP"},
-			Timespan: "1h", Conditions: []CorrelationCondition{{"gt", 1000000}, {"lte", 2000000.5}}}},
+			Timespan: "1h", Conditions: []CorrelationCondition{{Operator: "gt", Value: 1000000, NumberText: "1e6"}, {Operator: "lte", Value: 2000000.5, NumberText: "20000005e-1"}}}},
 		"value_percentile": {`correlation:
     type: value_percentile
     rules: [website_access]
@@ -132,13 +132,13 @@ detection:
     condition:
         field: image
         lte: 1`, Correlation{Type: CorrelationValuePercentile, Field: "image", GroupBy: []string{"ComputerName"},
-			Timespan: "24h", Conditions: []CorrelationCondition{{"lte", 1}}}},
+			Timespan: "24h", Conditions: []CorrelationCondition{{Operator: "lte", Value: 1, NumberText: "1"}}}},
 		"temporal with minimum": {`correlation:
     type: temporal
     rules: [website_access]
     timespan: 30s
     condition:
-        gte: 1`, Correlation{Type: CorrelationTemporal, Timespan: "30s", Conditions: []CorrelationCondition{{"gte", 1}}}},
+        gte: 1`, Correlation{Type: CorrelationTemporal, Timespan: "30s", Conditions: []CorrelationCondition{{Operator: "gte", Value: 1, NumberText: "1"}}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			file := ExtractFile("title: c\n" + tc.correlation + base)

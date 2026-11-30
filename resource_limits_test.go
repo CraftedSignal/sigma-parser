@@ -266,6 +266,50 @@ func TestResourceCorrelationOutputAndRepeatedReferences(t *testing.T) {
 	}
 }
 
+func TestResourceCorrelationOutputCountsExactThresholdAcrossSharedReferences(t *testing.T) {
+	threshold := strings.Repeat("9", 100_000)
+	shared := &Correlation{Conditions: []CorrelationCondition{{Operator: "gt", NumberText: threshold}}}
+	outer := &Correlation{}
+	for i := 0; i < 200; i++ {
+		outer.Rules = append(outer.Rules, CorrelationRule{Name: "shared", Correlation: shared})
+	}
+	file := &File{Correlations: []*Correlation{outer}}
+	for _, resource := range []string{"output bytes", "work"} {
+		t.Run(resource, func(t *testing.T) {
+			limits := defaultParseLimits()
+			// Let only the resource under test limit this DAG expansion.
+			if resource == "output bytes" {
+				limits.work = 100 << 20
+			} else {
+				limits.outputBytes = 100 << 20
+			}
+			result := guardedWithLimits(context.Background(), "", limits, func(b *parseBudget) *File {
+				b.checkFileOutput(file)
+				return file
+			}, func(message string) *File { return &File{Errors: []string{message}} })
+			if len(result.Correlations) != 0 || !strings.Contains(strings.Join(result.Errors, " "), resource) {
+				t.Fatalf("shared long thresholds escaped the %s budget: errors=%v correlations=%d", resource, result.Errors, len(result.Correlations))
+			}
+		})
+	}
+}
+
+func TestResourceOverflowingCorrelationThresholdHasBoundedDiagnostic(t *testing.T) {
+	threshold := strings.Repeat("9", 99_990) + ".0e9999"
+	input := "title: c\ncorrelation:\n  type: event_count\n  rules: [r]\n  timespan: 5m\n  condition:\n    gte: " + threshold + "\n---\nname: r\ndetection:\n  sel: {A: 1}\n  condition: sel\n"
+	limits := defaultParseLimits()
+	limits.outputBytes = 500_000
+	result := guardedWithLimits(context.Background(), input, limits, func(b *parseBudget) *File {
+		return extractFile(input, b)
+	}, func(message string) *File { return &File{Errors: []string{message}} })
+	if len(result.Errors) == 0 {
+		t.Fatalf("overflowing threshold was silently accepted: %+v", result)
+	}
+	if len(result.Errors[0]) > 1_000 {
+		t.Fatalf("overflowing threshold produced an unbounded diagnostic: first error length=%d", len(result.Errors[0]))
+	}
+}
+
 func TestResourceSemanticEnrichmentDoesNotSwallowAbort(t *testing.T) {
 	baseline := ExtractConditions(smallResourceRule)
 	if len(baseline.Errors) > 0 {
