@@ -130,7 +130,10 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 					childScope = correlationConditionScope
 				}
 			case correlationConditionScope:
-				childScope = ordinaryScope
+				childScope = numericScope
+				if key == "field" {
+					childScope = ordinaryScope
+				}
 			}
 			value, err := decodeOrderedScope(node.Content[i+1], b, childScope)
 			if err != nil {

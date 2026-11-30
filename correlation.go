@@ -2,11 +2,13 @@ package sigma
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"math/big"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -310,12 +312,12 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 				fail("unknown condition operator %q", entry.key)
 				continue
 			}
-			value, isNumber := number(entry.value)
+			value, numberText, isNumber := correlationNumber(entry.value)
 			if !isNumber {
 				fail("condition %s needs a number, got %v", entry.key, entry.value)
 				continue
 			}
-			c.Conditions = append(c.Conditions, CorrelationCondition{Operator: entry.key, Value: value})
+			c.Conditions = append(c.Conditions, CorrelationCondition{Operator: entry.key, Value: value, NumberText: numberText})
 		}
 	}
 	switch c.Type {
@@ -575,23 +577,41 @@ func documentStrings(m orderedMap, key string, budgets ...*parseBudget) []string
 	}
 }
 
-func number(value any) (float64, bool) {
+func correlationNumber(value any) (float64, string, bool) {
 	switch v := value.(type) {
+	case numberScalar:
+		if v.nonfinite {
+			return 0, "", false
+		}
+		converted, err := strconv.ParseFloat(v.legacy, 64)
+		if math.IsInf(converted, 0) || math.IsNaN(converted) {
+			return 0, "", false
+		}
+		// ParseFloat may report ErrRange when a finite decimal underflows to
+		// zero. NumberText remains authoritative for consumers in that case.
+		if err != nil && !(converted == 0 && errors.Is(err, strconv.ErrRange)) {
+			return 0, "", false
+		}
+		return converted, v.text, true
 	case int:
-		return exactIntegerFloat64(big.NewInt(int64(v)))
+		converted, ok := exactIntegerFloat64(big.NewInt(int64(v)))
+		return converted, "", ok
 	case int64:
-		return exactIntegerFloat64(big.NewInt(v))
+		converted, ok := exactIntegerFloat64(big.NewInt(v))
+		return converted, "", ok
 	case uint64:
-		return exactIntegerFloat64(new(big.Int).SetUint64(v))
+		converted, ok := exactIntegerFloat64(new(big.Int).SetUint64(v))
+		return converted, "", ok
 	case float64:
 		if math.IsInf(v, 0) || math.IsNaN(v) {
-			return 0, false
+			return 0, "", false
 		}
-		return v, true
+		return v, "", true
 	case *big.Int:
-		return exactIntegerFloat64(v)
+		converted, ok := exactIntegerFloat64(v)
+		return converted, "", ok
 	}
-	return 0, false
+	return 0, "", false
 }
 
 func exactIntegerFloat64(value *big.Int) (float64, bool) {
