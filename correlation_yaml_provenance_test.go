@@ -241,6 +241,102 @@ func TestCorrelationAliasMappingsRequireMappingTags(t *testing.T) {
 	}
 }
 
+func TestCorrelationMergeSourcesRequireMappingTags(t *testing.T) {
+	for _, source := range []string{
+		`defaults: &defaults !!str {type: event_count, rules: [event_rule], timespan: 1h}
+title: Count
+name: count
+correlation:
+  <<: *defaults
+  condition: {gte: 2}
+`,
+		`title: Count
+name: count
+correlation:
+  type: event_count
+  rules: [event_rule]
+  timespan: 1h
+  group-by: [peer]
+  condition: {gte: 2}
+  defaults: &defaults !!str {peer: {event_rule: Host}}
+  aliases: {<<: *defaults}
+`,
+		`title: Count
+name: count
+correlation:
+  type: event_count
+  rules: [event_rule]
+  timespan: 1h
+  condition: {gte: 2}
+  defaults: &defaults !!str {peer: {event_rule: Host}}
+  other: &other {peer: {event_rule: Host}}
+  aliases: {<<: [*other, *defaults]}
+`,
+	} {
+		for api, file := range map[string]*File{"file": ExtractFile(source), "context": ExtractFileContext(context.Background(), source)} {
+			if len(file.Errors) == 0 || len(file.Correlations) != 0 {
+				t.Errorf("%s accepted incompatible merge-source mapping tag: %+v", api, file)
+			}
+		}
+	}
+	valid := `title: Event
+name: event_rule
+detection: {sel: {event: ok}, condition: sel}
+---
+defaults: &defaults !!map {type: event_count, rules: [event_rule], timespan: 1h}
+title: Count
+name: count
+correlation:
+  <<: *defaults
+  condition: {gte: 2}
+`
+	for api, file := range map[string]*File{"file": ExtractFile(valid), "context": ExtractFileContext(context.Background(), valid)} {
+		if len(file.Errors) != 0 || len(file.Correlations) != 1 {
+			t.Errorf("%s rejected valid !!map merge source: %+v", api, file)
+		}
+	}
+}
+
+func TestCollectionOverlaysRetainMappingTagProvenance(t *testing.T) {
+	const rule = `title: Event
+name: event_rule
+detection: {sel: {event: ok}, condition: sel}
+---
+action: global
+`
+	base := func(correlation string) string {
+		return rule + "---\naction: global\ncorrelation: " + correlation + "\n"
+	}
+	partialAndComplete := []struct {
+		name, global, local string
+		valid               bool
+	}{
+		{"correlation map", `!!str {type: event_count, rules: [event_rule], timespan: 1h}`, `  condition: {gte: 2}`, false},
+		{"correlation complete map", `!!str {type: event_count, rules: [event_rule], timespan: 1h}`, `  type: event_count\n  rules: [event_rule]\n  timespan: 1h\n  condition: {gte: 2}`, true},
+		{"condition map", `{type: event_count, rules: [event_rule], timespan: 1h, condition: !!str {gte: 1, lte: 5}}`, `  condition: {gte: 2}`, false},
+		{"condition complete map", `{type: event_count, rules: [event_rule], timespan: 1h, condition: !!str {gte: 1, lte: 5}}`, `  condition: {gte: 2, lte: 5}`, true},
+		{"aliases map", `{type: event_count, rules: [event_rule], timespan: 1h, group-by: [peer], condition: {gte: 2}, aliases: !!str {peer: {event_rule: Host}}}`, `  aliases: {}`, false},
+		{"aliases complete map", `{type: event_count, rules: [event_rule], timespan: 1h, group-by: [peer], condition: {gte: 2}, aliases: !!str {peer: {event_rule: Host}}}`, `  aliases: {peer: {event_rule: OtherHost}}`, true},
+		{"nested alias map", `{type: event_count, rules: [event_rule], timespan: 1h, group-by: [peer], condition: {gte: 2}, aliases: {peer: !!str {event_rule: Host}}}`, `  aliases: {peer: {}}`, false},
+		{"nested alias complete map", `{type: event_count, rules: [event_rule], timespan: 1h, group-by: [peer], condition: {gte: 2}, aliases: {peer: !!str {event_rule: Host}}}`, `  aliases: {peer: {event_rule: OtherHost}}`, true},
+	}
+	for _, tc := range partialAndComplete {
+		t.Run(tc.name, func(t *testing.T) {
+			global := base(tc.global)
+			update := "---\ntitle: Count\nname: count\ncorrelation:\n" + strings.ReplaceAll(tc.local, `\n`, "\n") + "\n"
+			source := global + update
+			for api, file := range map[string]*File{"file": ExtractFile(source), "context": ExtractFileContext(context.Background(), source)} {
+				if tc.valid && (len(file.Errors) != 0 || len(file.Correlations) != 1) {
+					t.Errorf("%s complete mapping override rejected: %+v", api, file)
+				}
+				if !tc.valid && (len(file.Errors) == 0 || len(file.Correlations) != 0) {
+					t.Errorf("%s partial mapping override laundered inherited tag: %+v", api, file)
+				}
+			}
+		})
+	}
+}
+
 func TestCorrelationStringListsRequireSequenceNodeTag(t *testing.T) {
 	for _, source := range []string{
 		strings.Replace(correlationFieldListDocument("[User]"), "[User]", "!!str [User]", 1),

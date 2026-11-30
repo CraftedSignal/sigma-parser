@@ -295,7 +295,7 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 	}
 	sectionEntry, hasSection := document.entry("correlation")
 	section, ok := sectionEntry.value.(orderedMap)
-	if !hasSection || !ok || sectionEntry.valueTag != "!!map" {
+	if !hasSection || !ok || sectionEntry.valueTag != "!!map" || sectionEntry.valueTagConflict {
 		fail("correlation must be a mapping")
 		return c, nil, errs
 	}
@@ -373,7 +373,7 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 	if conditionEntry, ok := section.entry("condition"); ok {
 		raw := conditionEntry.value
 		condition, isMap := raw.(orderedMap)
-		if !isMap || conditionEntry.valueTag != "!!map" {
+		if !isMap || conditionEntry.valueTag != "!!map" || conditionEntry.valueTagConflict {
 			fail("condition must be a mapping of comparisons")
 		}
 		seenConditionField := false
@@ -450,7 +450,7 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 	if aliasesEntry, ok := section.entry("aliases"); ok {
 		raw := aliasesEntry.value
 		aliases, isMap := raw.(orderedMap)
-		if !isMap || aliasesEntry.valueTag != "!!map" {
+		if !isMap || aliasesEntry.valueTag != "!!map" || aliasesEntry.valueTagConflict {
 			fail("aliases must be a mapping")
 		}
 		c.Aliases = map[string]map[string]string{}
@@ -460,7 +460,7 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 				fail("alias keys must be strings")
 			}
 			fields, isMap := alias.value.(orderedMap)
-			if !isMap || alias.valueTag != "!!map" {
+			if !isMap || alias.valueTag != "!!map" || alias.valueTagConflict {
 				fail("alias %q must map rule names to fields", alias.key)
 				continue
 			}

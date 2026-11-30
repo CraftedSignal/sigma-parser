@@ -159,6 +159,7 @@ func mergeDocumentsWithInheritance(base, update orderedMap, b *parseBudget) (ord
 			if nestedRetains {
 				entry.keyTagConflict = entry.keyTagConflict || existingEntry.keyTagConflict || existingEntry.keyTag != entry.keyTag
 				entry.keyTag = existingEntry.keyTag
+				entry.valueTagConflict = entry.valueTagConflict || existingEntry.valueTagConflict || existingEntry.valueTag != entry.valueTag
 			}
 		}
 		entry.value = value

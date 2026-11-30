@@ -10,12 +10,13 @@ import (
 
 // mapEntry is one key/value pair of a YAML mapping.
 type mapEntry struct {
-	key            string
-	value          any
-	keyTag         string
-	valueTag       string
-	sequenceTags   []string
-	keyTagConflict bool
+	key              string
+	value            any
+	keyTag           string
+	valueTag         string
+	sequenceTags     []string
+	keyTagConflict   bool
+	valueTagConflict bool
 }
 
 // orderedMap is a YAML mapping decoded in document order. Sigma ANDs the
@@ -89,6 +90,9 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 					return nil, fmt.Errorf("duplicate YAML mapping key %q", key)
 				}
 				seen[key] = struct{}{}
+				if err := validateYAMLMergeSourceTags(node.Content[i+1], scope, b); err != nil {
+					return nil, err
+				}
 				value, err := decodeOrderedScope(node.Content[i+1], b, scope)
 				if err != nil {
 					return nil, err
@@ -224,6 +228,40 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 	}
 }
 
+func validateYAMLMergeSourceTags(node *yaml.Node, scope yamlScope, b *parseBudget) error {
+	if !tracksKeyTagConflicts(scope) && scope != correlationScope && scope != correlationConditionScope {
+		return nil
+	}
+	node = resolvedYAMLNode(node)
+	if node == nil {
+		return fmt.Errorf("invalid YAML merge source")
+	}
+	if node.Kind == yaml.SequenceNode {
+		if node.Tag != "!!seq" {
+			return fmt.Errorf("YAML merge source sequence must have a !!seq tag")
+		}
+		for _, item := range node.Content {
+			b.step(1)
+			resolved := resolvedYAMLNode(item)
+			if resolved == nil || resolved.Kind != yaml.MappingNode || resolved.Tag != "!!map" {
+				return fmt.Errorf("YAML merge sequence entries must have a !!map tag")
+			}
+		}
+		return nil
+	}
+	if node.Kind != yaml.MappingNode || node.Tag != "!!map" {
+		return fmt.Errorf("YAML merge source must have a !!map tag")
+	}
+	return nil
+}
+
+func resolvedYAMLNode(node *yaml.Node) *yaml.Node {
+	for node != nil && node.Kind == yaml.AliasNode {
+		node = node.Alias
+	}
+	return node
+}
+
 func tracksKeyTagConflicts(scope yamlScope) bool {
 	return scope == correlationAliasesScope || scope == correlationAliasFieldsScope
 }
@@ -239,9 +277,7 @@ func retainSequenceTags(scope yamlScope, key string) bool {
 }
 
 func effectiveYAMLTag(node *yaml.Node) string {
-	for node != nil && node.Kind == yaml.AliasNode {
-		node = node.Alias
-	}
+	node = resolvedYAMLNode(node)
 	if node == nil {
 		return ""
 	}
