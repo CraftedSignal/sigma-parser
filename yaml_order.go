@@ -10,8 +10,11 @@ import (
 
 // mapEntry is one key/value pair of a YAML mapping.
 type mapEntry struct {
-	key   string
-	value any
+	key          string
+	value        any
+	keyTag       string
+	valueTag     string
+	sequenceTags []string
 }
 
 // orderedMap is a YAML mapping decoded in document order. Sigma ANDs the
@@ -26,6 +29,15 @@ func (m orderedMap) get(key string) (any, bool) {
 		}
 	}
 	return nil, false
+}
+
+func (m orderedMap) entry(key string) (mapEntry, bool) {
+	for _, entry := range m {
+		if entry.key == key {
+			return entry, true
+		}
+	}
+	return mapEntry{}, false
 }
 
 // decodeOrdered converts a YAML node into plain Go values, decoding mappings
@@ -139,7 +151,19 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 			if err != nil {
 				return nil, err
 			}
-			entry := mapEntry{key: key, value: value}
+			entry := mapEntry{key: key, value: value, keyTag: effectiveYAMLTag(keyNode), valueTag: effectiveYAMLTag(node.Content[i+1])}
+			sequenceNode := node.Content[i+1]
+			for sequenceNode != nil && sequenceNode.Kind == yaml.AliasNode {
+				sequenceNode = sequenceNode.Alias
+			}
+			if sequenceNode != nil && sequenceNode.Kind == yaml.SequenceNode {
+				b.node(len(sequenceNode.Content))
+				entry.sequenceTags = make([]string, len(sequenceNode.Content))
+				for j, item := range sequenceNode.Content {
+					b.step(1)
+					entry.sequenceTags[j] = effectiveYAMLTag(item)
+				}
+			}
 			indexKey := orderedMapIndexKey(key, scope)
 			if duplicate && scope == correlationConditionScope && key == "field" {
 				out = append(out, entry)
@@ -180,6 +204,16 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 		}
 		return value, nil
 	}
+}
+
+func effectiveYAMLTag(node *yaml.Node) string {
+	for node != nil && node.Kind == yaml.AliasNode {
+		node = node.Alias
+	}
+	if node == nil {
+		return ""
+	}
+	return node.Tag
 }
 
 func yamlMergeMappings(value any) ([]orderedMap, error) {
@@ -257,12 +291,16 @@ func (m orderedMap) without(key string) orderedMap {
 
 // with sets key to value, replacing an existing entry in place.
 func (m orderedMap) with(key string, value any) orderedMap {
+	return m.withEntry(mapEntry{key: key, value: value, keyTag: "!!str", valueTag: "!!str"})
+}
+
+func (m orderedMap) withEntry(replacement mapEntry) orderedMap {
 	for i, entry := range m {
-		if entry.key == key {
+		if entry.key == replacement.key {
 			out := append(orderedMap(nil), m...)
-			out[i].value = value
+			out[i] = replacement
 			return out
 		}
 	}
-	return append(m, mapEntry{key: key, value: value})
+	return append(m, replacement)
 }

@@ -146,7 +146,8 @@ func mergeDocuments(base, update orderedMap, budgets ...*parseBudget) orderedMap
 		if found && baseIsMap && updateIsMap {
 			value = mergeDocuments(baseMap, updateMap, b)
 		}
-		out = out.with(entry.key, value)
+		entry.value = value
+		out = out.withEntry(entry)
 	}
 	return out
 }
