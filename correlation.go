@@ -63,8 +63,22 @@ func extractFile(yamlContent string, budgets ...*parseBudget) *File {
 	}
 	file := &File{}
 	var nodes []*fileNode
+	hasCorrelations := false
 	for _, document := range documents {
 		b.step(1)
+		if isCorrelationDocument(document) {
+			hasCorrelations = true
+			break
+		}
+	}
+	for _, document := range documents {
+		b.step(1)
+		if hasCorrelations {
+			if identityErrors := invalidIdentityStrings(document, b); len(identityErrors) > 0 {
+				file.Errors = append(file.Errors, identityErrors...)
+				continue
+			}
+		}
 		if isCorrelationDocument(document) {
 			correlation, refs, errs := parseCorrelation(document, b)
 			file.Errors = append(file.Errors, errs...)
@@ -140,6 +154,24 @@ func extractFile(yamlContent string, budgets ...*parseBudget) *File {
 	file.Warnings = fileWarnings(file.DetectionRules(), b)
 	file.Warnings = append(file.Warnings, correlationWarnings(file.Correlations, b)...)
 	return file
+}
+
+// invalidIdentityStrings prevents coercion from turning malformed YAML names
+// or IDs into valid correlation lookup keys. It is used only by file-level
+// correlation resolution; standalone rule metadata keeps its existing behavior.
+func invalidIdentityStrings(document orderedMap, budgets ...*parseBudget) []string {
+	b := budgetFrom(budgets)
+	var errs []string
+	for _, field := range []string{"name", "id"} {
+		b.step(1)
+		if raw, present := document.get(field); present {
+			if _, isString := raw.(string); !isString {
+				diagnostic := b.formatError("correlation identity field %q must be a string", field)
+				errs = append(errs, diagnostic)
+			}
+		}
+	}
+	return errs
 }
 
 func correlationWarnings(correlations []*Correlation, budgets ...*parseBudget) []string {
@@ -277,11 +309,34 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 		fail("unknown type %q", c.Type)
 	}
 
-	refs := documentStrings(section, "rules", b)
-	if len(refs) == 0 {
+	rawRefs, refsPresent := section.get("rules")
+	var refs []string
+	refsValid := true
+	if refsPresent {
+		refs, refsValid = correlationStringValues(rawRefs, b)
+		if refsValid {
+			for _, ref := range refs {
+				if ref == "" {
+					refsValid = false
+					break
+				}
+			}
+		}
+		if !refsValid {
+			fail("rules must be a string or a list of non-empty strings")
+			refs = nil
+		}
+	}
+	if !refsPresent || (refsValid && len(refs) == 0) {
 		fail("references no rules")
 	}
-	c.GroupBy = documentStrings(section, "group-by", b)
+	if raw, present := section.get("group-by"); present {
+		var valid bool
+		c.GroupBy, valid = correlationStringValues(raw, b)
+		if !valid {
+			fail("group-by must be a string or a list of strings")
+		}
+	}
 	c.Timespan = documentString(section, "timespan", b)
 	if !timespanRe.MatchString(c.Timespan) {
 		fail("timespan %q is not a number followed by s, m, h or d", c.Timespan)
@@ -319,9 +374,14 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 		if !isMap {
 			fail("condition must be a mapping of comparisons")
 		}
+		seenConditionField := false
 		for _, entry := range condition {
 			b.step(1)
 			if entry.key == "field" {
+				if seenConditionField {
+					fail("condition has duplicate field entries")
+				}
+				seenConditionField = true
 				if fields, isList := entry.value.([]any); c.Type == CorrelationValueCount && isList {
 					valid := len(fields) > 0
 					for _, rawField := range fields {
@@ -396,11 +456,46 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 			c.Aliases[alias.key] = map[string]string{}
 			for _, field := range fields {
 				b.step(1)
-				c.Aliases[alias.key][field.key] = b.formatValue(field.value)
+				value, isString := field.value.(string)
+				if !isString {
+					fail("alias %q field %q must be a string", alias.key, field.key)
+					continue
+				}
+				b.output(len(value))
+				c.Aliases[alias.key][field.key] = value
 			}
 		}
 	}
 	return c, refs, errs
+}
+
+// correlationStringValues retains the accepted scalar-or-list shorthand while
+// refusing to stringify malformed YAML values into authored field names.
+func correlationStringValues(raw any, budgets ...*parseBudget) ([]string, bool) {
+	b := budgetFrom(budgets)
+	b.step(1)
+	switch value := raw.(type) {
+	case string:
+		b.output(len(value))
+		return []string{value}, true
+	case []any:
+		b.node(len(value))
+		fields := make([]string, 0, len(value))
+		valid := true
+		for _, item := range value {
+			b.step(1)
+			field, isString := item.(string)
+			if !isString {
+				valid = false
+				continue
+			}
+			b.output(len(field))
+			fields = append(fields, field)
+		}
+		return fields, valid
+	default:
+		return nil, false
+	}
 }
 
 // resolveReferences links each correlation to the rules and correlations it
