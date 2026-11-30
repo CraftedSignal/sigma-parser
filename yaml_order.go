@@ -10,8 +10,13 @@ import (
 
 // mapEntry is one key/value pair of a YAML mapping.
 type mapEntry struct {
-	key   string
-	value any
+	key              string
+	value            any
+	keyTag           string
+	valueTag         string
+	sequenceTags     []string
+	keyTagConflict   bool
+	valueTagConflict bool
 }
 
 // orderedMap is a YAML mapping decoded in document order. Sigma ANDs the
@@ -26,6 +31,15 @@ func (m orderedMap) get(key string) (any, bool) {
 		}
 	}
 	return nil, false
+}
+
+func (m orderedMap) entry(key string) (mapEntry, bool) {
+	for _, entry := range m {
+		if entry.key == key {
+			return entry, true
+		}
+	}
+	return mapEntry{}, false
 }
 
 // decodeOrdered converts a YAML node into plain Go values, decoding mappings
@@ -45,6 +59,8 @@ const (
 	numericScope
 	correlationScope
 	correlationConditionScope
+	correlationAliasesScope
+	correlationAliasFieldsScope
 )
 
 func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, error) {
@@ -74,6 +90,9 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 					return nil, fmt.Errorf("duplicate YAML mapping key %q", key)
 				}
 				seen[key] = struct{}{}
+				if err := validateYAMLMergeSourceTags(node.Content[i+1], scope, b); err != nil {
+					return nil, err
+				}
 				value, err := decodeOrderedScope(node.Content[i+1], b, scope)
 				if err != nil {
 					return nil, err
@@ -82,11 +101,22 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 				if err != nil {
 					return nil, err
 				}
-				for _, source := range sources {
+				rootSourceTags := rootCorrelationMergeSourceTags(node.Content[i+1], sources, scope, b)
+				for sourceIndex, source := range sources {
+					if scope == documentScope && sourceIndex < len(rootSourceTags) && rootSourceTags[sourceIndex] {
+						if index, contributes := sourceIndexForKey(source, "correlation", b); contributes {
+							source[index].valueTagConflict = true
+						}
+					}
 					for _, entry := range source {
 						b.step(1)
 						indexKey := orderedMapIndexKey(entry.key, scope)
-						if _, exists := outIndex[indexKey]; !exists {
+						if index, exists := outIndex[indexKey]; exists {
+							if tracksKeyTagConflicts(scope) && out[index].keyTag != entry.keyTag {
+								out[index].keyTagConflict = true
+							}
+							out[index].keyTagConflict = out[index].keyTagConflict || entry.keyTagConflict
+						} else {
 							outIndex[indexKey] = len(out)
 							out = append(out, entry)
 						}
@@ -126,24 +156,46 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 				}
 			case correlationScope:
 				childScope = ordinaryScope
-				if key == "condition" {
+				switch key {
+				case "condition":
 					childScope = correlationConditionScope
+				case "aliases":
+					childScope = correlationAliasesScope
 				}
 			case correlationConditionScope:
 				childScope = numericScope
 				if key == "field" {
 					childScope = ordinaryScope
 				}
+			case correlationAliasesScope:
+				childScope = correlationAliasFieldsScope
+			case correlationAliasFieldsScope:
+				childScope = ordinaryScope
 			}
 			value, err := decodeOrderedScope(node.Content[i+1], b, childScope)
 			if err != nil {
 				return nil, err
 			}
-			entry := mapEntry{key: key, value: value}
+			entry := mapEntry{key: key, value: value, keyTag: effectiveYAMLTag(keyNode), valueTag: effectiveYAMLTag(node.Content[i+1])}
+			sequenceNode := node.Content[i+1]
+			for sequenceNode != nil && sequenceNode.Kind == yaml.AliasNode {
+				sequenceNode = sequenceNode.Alias
+			}
+			if retainSequenceTags(scope, key) && sequenceNode != nil && sequenceNode.Kind == yaml.SequenceNode {
+				b.node(len(sequenceNode.Content))
+				entry.sequenceTags = make([]string, len(sequenceNode.Content))
+				for j, item := range sequenceNode.Content {
+					b.step(1)
+					entry.sequenceTags[j] = effectiveYAMLTag(item)
+				}
+			}
 			indexKey := orderedMapIndexKey(key, scope)
 			if duplicate && scope == correlationConditionScope && key == "field" {
 				out = append(out, entry)
 			} else if index, exists := outIndex[indexKey]; exists {
+				if tracksKeyTagConflicts(scope) {
+					entry.keyTagConflict = entry.keyTagConflict || out[index].keyTagConflict || out[index].keyTag != entry.keyTag
+				}
 				out[index] = entry
 			} else {
 				outIndex[indexKey] = len(out)
@@ -180,6 +232,101 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 		}
 		return value, nil
 	}
+}
+
+func rootCorrelationMergeSourceTags(node *yaml.Node, sources []orderedMap, scope yamlScope, b *parseBudget) []bool {
+	if scope != documentScope {
+		return nil
+	}
+	resolved := resolvedYAMLNode(node)
+	badContainer := resolved == nil || resolved.Tag != "!!map"
+	if resolved != nil && resolved.Kind == yaml.SequenceNode {
+		badContainer = resolved.Tag != "!!seq"
+	}
+	bad := make([]bool, len(sources))
+	if resolved != nil && resolved.Kind == yaml.SequenceNode {
+		for i := range sources {
+			b.step(1)
+			itemTagBad := i >= len(resolved.Content)
+			if !itemTagBad {
+				item := resolvedYAMLNode(resolved.Content[i])
+				itemTagBad = item == nil || item.Kind != yaml.MappingNode || item.Tag != "!!map"
+			}
+			bad[i] = badContainer || itemTagBad
+		}
+	} else {
+		for i := range sources {
+			b.step(1)
+			bad[i] = badContainer
+		}
+	}
+	return bad
+}
+
+func sourceIndexForKey(source orderedMap, key string, b *parseBudget) (int, bool) {
+	for i := range source {
+		b.step(1)
+		if source[i].key == key {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+func validateYAMLMergeSourceTags(node *yaml.Node, scope yamlScope, b *parseBudget) error {
+	if !tracksKeyTagConflicts(scope) && scope != correlationScope && scope != correlationConditionScope {
+		return nil
+	}
+	node = resolvedYAMLNode(node)
+	if node == nil {
+		return fmt.Errorf("invalid YAML merge source")
+	}
+	if node.Kind == yaml.SequenceNode {
+		if node.Tag != "!!seq" {
+			return fmt.Errorf("YAML merge source sequence must have a !!seq tag")
+		}
+		for _, item := range node.Content {
+			b.step(1)
+			resolved := resolvedYAMLNode(item)
+			if resolved == nil || resolved.Kind != yaml.MappingNode || resolved.Tag != "!!map" {
+				return fmt.Errorf("YAML merge sequence entries must have a !!map tag")
+			}
+		}
+		return nil
+	}
+	if node.Kind != yaml.MappingNode || node.Tag != "!!map" {
+		return fmt.Errorf("YAML merge source must have a !!map tag")
+	}
+	return nil
+}
+
+func resolvedYAMLNode(node *yaml.Node) *yaml.Node {
+	for node != nil && node.Kind == yaml.AliasNode {
+		node = node.Alias
+	}
+	return node
+}
+
+func tracksKeyTagConflicts(scope yamlScope) bool {
+	return scope == correlationAliasesScope || scope == correlationAliasFieldsScope
+}
+
+func retainSequenceTags(scope yamlScope, key string) bool {
+	if scope == correlationConditionScope {
+		return key == "field"
+	}
+	if scope == correlationScope {
+		return key == "rules" || key == "group-by"
+	}
+	return false
+}
+
+func effectiveYAMLTag(node *yaml.Node) string {
+	node = resolvedYAMLNode(node)
+	if node == nil {
+		return ""
+	}
+	return node.Tag
 }
 
 func yamlMergeMappings(value any) ([]orderedMap, error) {
@@ -257,12 +404,16 @@ func (m orderedMap) without(key string) orderedMap {
 
 // with sets key to value, replacing an existing entry in place.
 func (m orderedMap) with(key string, value any) orderedMap {
+	return m.withEntry(mapEntry{key: key, value: value, keyTag: "!!str", valueTag: "!!str"})
+}
+
+func (m orderedMap) withEntry(replacement mapEntry) orderedMap {
 	for i, entry := range m {
-		if entry.key == key {
+		if entry.key == replacement.key {
 			out := append(orderedMap(nil), m...)
-			out[i].value = value
+			out[i] = replacement
 			return out
 		}
 	}
-	return append(m, mapEntry{key: key, value: value})
+	return append(m, replacement)
 }

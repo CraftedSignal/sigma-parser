@@ -164,8 +164,8 @@ func invalidIdentityStrings(document orderedMap, budgets ...*parseBudget) []stri
 	var errs []string
 	for _, field := range []string{"name", "id"} {
 		b.step(1)
-		if raw, present := document.get(field); present {
-			if _, isString := raw.(string); !isString {
+		if entry, present := document.entry(field); present {
+			if _, isString := entry.value.(string); !isString || entry.valueTag != "!!str" {
 				diagnostic := b.formatError("correlation identity field %q must be a string", field)
 				errs = append(errs, diagnostic)
 			}
@@ -293,8 +293,9 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 	fail := func(format string, args ...any) {
 		errs = append(errs, b.formatError("correlation %q: ", label)+b.formatError(format, args...))
 	}
-	section, ok := mustGet(document, "correlation").(orderedMap)
-	if !ok {
+	sectionEntry, hasSection := document.entry("correlation")
+	section, ok := sectionEntry.value.(orderedMap)
+	if !hasSection || !ok || sectionEntry.valueTag != "!!map" || sectionEntry.valueTagConflict {
 		fail("correlation must be a mapping")
 		return c, nil, errs
 	}
@@ -309,11 +310,11 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 		fail("unknown type %q", c.Type)
 	}
 
-	rawRefs, refsPresent := section.get("rules")
+	refsEntry, refsPresent := section.entry("rules")
 	var refs []string
 	refsValid := true
 	if refsPresent {
-		refs, refsValid = correlationStringValues(rawRefs, b)
+		refs, refsValid = correlationStringValues(refsEntry, b)
 		if refsValid {
 			for _, ref := range refs {
 				if ref == "" {
@@ -330,9 +331,9 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 	if !refsPresent || (refsValid && len(refs) == 0) {
 		fail("references no rules")
 	}
-	if raw, present := section.get("group-by"); present {
+	if groupEntry, present := section.entry("group-by"); present {
 		var valid bool
-		c.GroupBy, valid = correlationStringValues(raw, b)
+		c.GroupBy, valid = correlationStringValues(groupEntry, b)
 		if !valid {
 			fail("group-by must be a string or a list of strings")
 		}
@@ -356,9 +357,9 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 	}
 
 	fieldListRejected := false
-	readField := func(raw any, label string) {
-		field, valid := raw.(string)
-		if !valid || field == "" {
+	readField := func(entry mapEntry, label string) {
+		field, valid := entry.value.(string)
+		if !valid || field == "" || entry.valueTag != "!!str" {
 			fieldListRejected = true
 			fail("%s must be a non-empty string", label)
 			return
@@ -366,12 +367,13 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 		b.output(len(field))
 		c.Field = field
 	}
-	if raw, present := section.get("field"); present {
-		readField(raw, "field")
+	if entry, present := section.entry("field"); present {
+		readField(entry, "field")
 	}
-	if raw, ok := section.get("condition"); ok {
+	if conditionEntry, ok := section.entry("condition"); ok {
+		raw := conditionEntry.value
 		condition, isMap := raw.(orderedMap)
-		if !isMap {
+		if !isMap || conditionEntry.valueTag != "!!map" || conditionEntry.valueTagConflict {
 			fail("condition must be a mapping of comparisons")
 		}
 		seenConditionField := false
@@ -383,11 +385,16 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 				}
 				seenConditionField = true
 				if fields, isList := entry.value.([]any); c.Type == CorrelationValueCount && isList {
+					if entry.valueTag != "!!seq" {
+						fieldListRejected = true
+						fail("value_count condition.field list must have a YAML sequence tag")
+						continue
+					}
 					valid := len(fields) > 0
-					for _, rawField := range fields {
+					for i, rawField := range fields {
 						b.step(1)
 						field, isString := rawField.(string)
-						if !isString || field == "" {
+						if !isString || field == "" || i >= len(entry.sequenceTags) || entry.sequenceTags[i] != "!!str" {
 							valid = false
 						}
 					}
@@ -403,7 +410,7 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 					}
 					continue
 				}
-				readField(entry.value, "condition.field")
+				readField(mapEntry{value: entry.value, valueTag: entry.valueTag}, "condition.field")
 				continue
 			}
 			if !slices.Contains(correlationOperators, entry.key) {
@@ -440,16 +447,20 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 		fail("%s takes no field", c.Type)
 	}
 
-	if raw, ok := section.get("aliases"); ok {
+	if aliasesEntry, ok := section.entry("aliases"); ok {
+		raw := aliasesEntry.value
 		aliases, isMap := raw.(orderedMap)
-		if !isMap {
+		if !isMap || aliasesEntry.valueTag != "!!map" || aliasesEntry.valueTagConflict {
 			fail("aliases must be a mapping")
 		}
 		c.Aliases = map[string]map[string]string{}
 		for _, alias := range aliases {
 			b.step(1)
+			if alias.keyTag != "!!str" || alias.keyTagConflict {
+				fail("alias keys must be strings")
+			}
 			fields, isMap := alias.value.(orderedMap)
-			if !isMap {
+			if !isMap || alias.valueTag != "!!map" || alias.valueTagConflict {
 				fail("alias %q must map rule names to fields", alias.key)
 				continue
 			}
@@ -457,7 +468,10 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 			for _, field := range fields {
 				b.step(1)
 				value, isString := field.value.(string)
-				if !isString {
+				if field.keyTag != "!!str" || field.keyTagConflict {
+					fail("alias %q rule names must be strings", alias.key)
+				}
+				if !isString || field.valueTag != "!!str" {
 					fail("alias %q field %q must be a string", alias.key, field.key)
 					continue
 				}
@@ -471,21 +485,27 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 
 // correlationStringValues retains the accepted scalar-or-list shorthand while
 // refusing to stringify malformed YAML values into authored field names.
-func correlationStringValues(raw any, budgets ...*parseBudget) ([]string, bool) {
+func correlationStringValues(entry mapEntry, budgets ...*parseBudget) ([]string, bool) {
 	b := budgetFrom(budgets)
 	b.step(1)
-	switch value := raw.(type) {
+	switch value := entry.value.(type) {
 	case string:
+		if entry.valueTag != "!!str" {
+			return nil, false
+		}
 		b.output(len(value))
 		return []string{value}, true
 	case []any:
+		if entry.valueTag != "!!seq" {
+			return nil, false
+		}
 		b.node(len(value))
 		fields := make([]string, 0, len(value))
 		valid := true
-		for _, item := range value {
+		for i, item := range value {
 			b.step(1)
 			field, isString := item.(string)
-			if !isString {
+			if !isString || i >= len(entry.sequenceTags) || entry.sequenceTags[i] != "!!str" {
 				valid = false
 				continue
 			}

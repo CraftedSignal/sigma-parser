@@ -132,23 +132,46 @@ func collectionDocuments(documents []orderedMap, budgets ...*parseBudget) ([]ord
 
 // mergeDocuments overlays update on base, merging nested mappings key by key.
 func mergeDocuments(base, update orderedMap, budgets ...*parseBudget) orderedMap {
-	b := budgetFrom(budgets)
+	out, _ := mergeDocumentsWithInheritance(base, update, budgetFrom(budgets))
+	return out
+}
+
+// mergeDocumentsWithInheritance reports whether any base entries remain in
+// the result. This lets callers retain the provenance of mapping identities
+// when a recursive overlay inherits values from an earlier document.
+func mergeDocumentsWithInheritance(base, update orderedMap, b *parseBudget) (orderedMap, bool) {
 	defer b.enter()()
 	b.node(len(base))
 	out := append(orderedMap(nil), base...)
+	retainsBase := false
 	for _, entry := range update {
 		b.step(len(out) + 1)
 		b.node(len(out) + 1)
-		existing, found := out.get(entry.key)
+		existingEntry, found := out.entry(entry.key)
+		existing := existingEntry.value
 		baseMap, baseIsMap := existing.(orderedMap)
 		updateMap, updateIsMap := entry.value.(orderedMap)
 		value := entry.value
 		if found && baseIsMap && updateIsMap {
-			value = mergeDocuments(baseMap, updateMap, b)
+			var nestedRetains bool
+			value, nestedRetains = mergeDocumentsWithInheritance(baseMap, updateMap, b)
+			retainsBase = retainsBase || nestedRetains
+			if nestedRetains {
+				entry.keyTagConflict = entry.keyTagConflict || existingEntry.keyTagConflict || existingEntry.keyTag != entry.keyTag
+				entry.keyTag = existingEntry.keyTag
+				entry.valueTagConflict = entry.valueTagConflict || existingEntry.valueTagConflict || existingEntry.valueTag != entry.valueTag
+			}
 		}
-		out = out.with(entry.key, value)
+		entry.value = value
+		out = out.withEntry(entry)
 	}
-	return out
+	for _, entry := range base {
+		b.step(1)
+		if _, updated := update.get(entry.key); !updated {
+			retainsBase = true
+		}
+	}
+	return out, retainsBase
 }
 
 func ruleFromDocument(document orderedMap, budgets ...*parseBudget) (*sigmaRule, error) {

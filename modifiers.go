@@ -191,6 +191,14 @@ func parseFieldSpec(fieldWithMods string, budgets ...*parseBudget) (fieldSpec, [
 			fail("unsupported modifier %q", raw)
 		}
 	}
+	if spec.expand {
+		for _, step := range spec.steps {
+			if valueTransforms[step] {
+				fail("expand cannot be combined with value-transform modifiers")
+				break
+			}
+		}
+	}
 	return spec, errs
 }
 
@@ -350,7 +358,7 @@ func (spec fieldSpec) numericOperandText(value any) string {
 // booleanOperandText preserves authored Boolean equality, but not values
 // consumed as text by keyword or string modifiers.
 func (spec fieldSpec) booleanOperandText(value any) string {
-	if spec.field != "" && spec.kind == kindString && spec.datePart == "" && len(spec.steps) == 0 && !spec.cased && !spec.expand {
+	if spec.field != "" && spec.kind == kindString && spec.datePart == "" && len(spec.steps) == 0 && !spec.expand {
 		if value, ok := value.(bool); ok {
 			return strconv.FormatBool(value)
 		}
