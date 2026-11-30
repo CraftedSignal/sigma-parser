@@ -2,6 +2,7 @@ package sigma
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -117,43 +118,55 @@ func TestWildcardsAndEscapesFollowTheSpec(t *testing.T) {
 	}
 }
 
-func TestWindashExpandsWordStartFlagsLikePySigma(t *testing.T) {
+func TestWindashExpandsAllOccurrencesPerSpecification(t *testing.T) {
 	leaves := expressionLeaves(mustFieldExpression(t, "CommandLine|windash|contains", " -exec bypass"))
 	want := []string{" -exec bypass", " /exec bypass", " –exec bypass", " —exec bypass", " ―exec bypass"}
 	if len(leaves) != 1 || !reflect.DeepEqual(conditionValues(leaves[0]), want) {
 		t.Fatalf("got %+v, want values %q", leaves, want)
 	}
 
-	// A dash inside a word is not a flag and stays as written.
-	leaves = expressionLeaves(mustFieldExpression(t, "CommandLine|windash|contains", "x-forwarded"))
-	if values := conditionValues(leaves[0]); len(values) != 1 || values[0] != "x-forwarded" {
-		t.Fatalf("expected an in-word dash to stay, got %q", values)
+	for _, value := range []string{"x-forwarded", "²-x", "Ⅳ-x", "-", "/", "–", "—", "―"} {
+		leaves = expressionLeaves(mustFieldExpression(t, "CommandLine|windash|contains", value))
+		want := make([]string, 0, 5)
+		for _, dash := range windashVariants {
+			replaced := value
+			for _, source := range windashVariants {
+				if strings.ContainsRune(value, source) {
+					replaced = strings.ReplaceAll(value, string(source), string(dash))
+					break
+				}
+			}
+			want = append(want, replaced)
+		}
+		if values := conditionValues(leaves[0]); !reflect.DeepEqual(values, want) {
+			t.Fatalf("expected every occurrence in %q to expand as %q, got %q", value, want, values)
+		}
 	}
-
-	// Every flag of a value expands: two flags give 5 x 5 variants.
-	leaves = expressionLeaves(mustFieldExpression(t, "CommandLine|windash|contains", "-a -b"))
-	if values := conditionValues(leaves[0]); len(values) != 25 {
-		t.Fatalf("expected 25 permutations, got %d: %q", len(values), values)
-	}
-}
-
-func TestWindashTreatsUnicodeNumbersAsWordCharacters(t *testing.T) {
-	for _, value := range []string{"²-x", "Ⅳ-x"} {
-		leaves := expressionLeaves(mustFieldExpression(t, "CommandLine|windash|contains", value))
-		if len(leaves) != 1 || !reflect.DeepEqual(conditionValues(leaves[0]), []string{value}) {
-			t.Errorf("windash expanded an in-word dash in %q: %+v", value, leaves)
+	// Adjacent, trailing and mixed dash characters independently permute.
+	for _, value := range []string{"-/", "a–—b", "x/―"} {
+		leaves = expressionLeaves(mustFieldExpression(t, "CommandLine|windash", value))
+		values := conditionValues(leaves[0])
+		if len(values) != 25 {
+			t.Fatalf("expected 25 permutations of %q, got %q", value, values)
+		}
+		seen := map[string]bool{}
+		for _, v := range values {
+			seen[v] = true
+		}
+		if len(seen) != 25 {
+			t.Fatalf("duplicate permutations: %q", values)
 		}
 	}
 }
 
 func TestAllLinksValuesNotTheirExpansions(t *testing.T) {
-	expr := mustFieldExpression(t, "CommandLine|windash|contains|all", []any{" -a ", " -b "})
+	expr := mustFieldExpression(t, "CommandLine|windash|contains|all", []any{"x-a ", "x-b "})
 	if expr.Kind != ExpressionAnd || len(expr.Children) != 2 {
 		t.Fatalf("expected an AND of the two values, got %#v", expr)
 	}
 	for i, flag := range []string{"a", "b"} {
 		values := conditionValues(*expr.Children[i].Condition)
-		if len(values) != 5 || values[0] != " -"+flag+" " || values[1] != " /"+flag+" " {
+		if len(values) != 5 || values[0] != "x-"+flag+" " || values[1] != "x/"+flag+" " {
 			t.Fatalf("value %d should OR its windash variants, got %q", i, values)
 		}
 	}

@@ -1,5 +1,13 @@
 # Modifier and null preservation
 
+Unfielded keyword values consisting only of `*` characters (and the empty
+keyword string) now produce `Operator == "matches"`, `Value == ".*"`,
+`DotAll == true`, and authoritative `WildcardValue` tokens. Previously they
+incorrectly produced an existence test on an empty field name. An empty
+`Field` still means search the full event; consumers must retain that scope
+when lowering the wildcard operand. Fielded `User: '*'` retains its legacy
+existence-test representation. Negation applies to the event-wide predicate.
+
 Rules that previously accepted textual `exists` values, scalar `|all`, null
 members of field-value lists, empty selections or field-value lists, and
 non-string inputs to string-only modifiers now report `Errors`. Check errors

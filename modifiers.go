@@ -475,6 +475,11 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 			leaf.BinaryValue = binaryOperand(variant, positionOperator(spec.openStart, spec.openEnd), spec.steps, b)
 		}
 		leaf.Operator, leaf.Value = stringMatch(variant)
+		if spec.field == "" && leaf.Operator == "exists" {
+			// An all-star keyword searches the entire event; it cannot be
+			// represented as an existence test on the empty field name.
+			leaf.Operator, leaf.Value = "matches", ".*"
+		}
 		// Sigma wildcards consume arbitrary characters, including line breaks.
 		// Authored regular expressions returned above retain their explicit flags.
 		if leaf.Operator == "matches" {
