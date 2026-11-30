@@ -245,7 +245,9 @@ func (b *parseBudget) correlationOutput(correlation *Correlation) {
 	b.node(len(correlation.Conditions))
 	for _, condition := range correlation.Conditions {
 		b.step(1)
+		b.step(len(condition.NumberText))
 		b.output(len(condition.Operator) + 32)
+		b.output(len(condition.NumberText))
 	}
 	for _, field := range correlation.GroupBy {
 		b.output(len(field))

@@ -198,7 +198,9 @@ type CorrelationCondition struct {
 	// it is non-empty; NumberText is the exact canonical JSON number.
 	Value float64
 	// NumberText is the exact canonical JSON number from an authored numeric
-	// threshold. It is additive in JSON and authoritative over Value.
+	// threshold. It is additive in JSON and authoritative over Value. Adding
+	// this field can break callers that construct CorrelationCondition with an
+	// unkeyed Go composite literal.
 	NumberText string `json:"number_text,omitempty"`
 }
 

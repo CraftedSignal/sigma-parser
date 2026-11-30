@@ -32,6 +32,9 @@ detection:
 	if condition.Value != 1 {
 		t.Fatalf("legacy float threshold = %.17g, want nearest float64 1", condition.Value)
 	}
+	if !strings.Contains(strings.Join(file.Warnings, " "), "differs from Value's decimal projection") {
+		t.Fatalf("precision-changing decimal threshold did not warn legacy consumers: %v", file.Warnings)
+	}
 	encoded, err := json.Marshal(condition)
 	if err != nil {
 		t.Fatal(err)
@@ -47,9 +50,9 @@ func TestCorrelationThresholdNumericForms(t *testing.T) {
 	}{
 		{"integer", "event_count", "42", "42"},
 		{"exponent", "value_sum", "1.25e2", "125"},
-		{"very large finite", "value_percentile", "9007199254740993", "9007199254740993"},
 		{"non-decimal YAML integer", "value_avg", "0x10", "16"},
 		{"temporal", "temporal", "1.5", "15e-1"},
+		{"fractional spelling remains decimal", "value_avg", "9007199254740993.0", "9007199254740993"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			field := ""

@@ -138,7 +138,45 @@ func extractFile(yamlContent string, budgets ...*parseBudget) *File {
 	}
 	b.checkFileOutput(file)
 	file.Warnings = fileWarnings(file.DetectionRules(), b)
+	file.Warnings = append(file.Warnings, correlationWarnings(file.Correlations, b)...)
 	return file
+}
+
+func correlationWarnings(correlations []*Correlation, budgets ...*parseBudget) []string {
+	b := budgetFrom(budgets)
+	seenCorrelations := map[*Correlation]bool{}
+	seenWarnings := map[string]bool{}
+	var warnings []string
+	var visit func(*Correlation)
+	visit = func(correlation *Correlation) {
+		if correlation == nil || seenCorrelations[correlation] {
+			return
+		}
+		seenCorrelations[correlation] = true
+		for _, condition := range correlation.Conditions {
+			b.step(1)
+			if condition.NumberText == "" {
+				continue
+			}
+			legacyText := strconv.FormatFloat(condition.Value, 'g', -1, 64)
+			if canonicalDecimal(legacyText, b) == condition.NumberText {
+				continue
+			}
+			label := firstNonEmpty(correlation.Name, correlation.ID, correlation.Title, "correlation")
+			warning := b.formatError("correlation %q: %s threshold differs from Value's decimal projection; use NumberText for exact comparison", label, condition.Operator)
+			if !seenWarnings[warning] {
+				seenWarnings[warning] = true
+				warnings = append(warnings, warning)
+			}
+		}
+		for _, ref := range correlation.Rules {
+			visit(ref.Correlation)
+		}
+	}
+	for _, correlation := range correlations {
+		visit(correlation)
+	}
+	return warnings
 }
 
 // fileWarnings collects the warnings of a file's detection rules, naming the
@@ -312,9 +350,9 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 				fail("unknown condition operator %q", entry.key)
 				continue
 			}
-			value, numberText, isNumber := correlationNumber(entry.value)
+			value, numberText, isNumber := correlationNumber(entry.value, b)
 			if !isNumber {
-				fail("condition %s needs a number, got %v", entry.key, entry.value)
+				fail("condition %s needs a number", entry.key)
 				continue
 			}
 			c.Conditions = append(c.Conditions, CorrelationCondition{Operator: entry.key, Value: value, NumberText: numberText})
@@ -577,11 +615,25 @@ func documentStrings(m orderedMap, key string, budgets ...*parseBudget) []string
 	}
 }
 
-func correlationNumber(value any) (float64, string, bool) {
+func correlationNumber(value any, budgets ...*parseBudget) (float64, string, bool) {
+	b := budgetFrom(budgets)
 	switch v := value.(type) {
 	case numberScalar:
 		if v.nonfinite {
 			return 0, "", false
+		}
+		if v.integer {
+			b.step(b.product(len(v.legacy), len(v.legacy), b.limits.work-b.work, "work"))
+			b.output(b.product(len(v.legacy)+1, 2, b.limits.outputBytes-b.outputBytes, "output bytes"))
+			integer, ok := new(big.Int).SetString(v.legacy, 10)
+			if !ok {
+				return 0, "", false
+			}
+			converted, exact := exactIntegerFloat64(integer)
+			if !exact {
+				return 0, "", false
+			}
+			return converted, v.text, true
 		}
 		converted, err := strconv.ParseFloat(v.legacy, 64)
 		if math.IsInf(converted, 0) || math.IsNaN(converted) {
