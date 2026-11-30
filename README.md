@@ -213,6 +213,13 @@ Sigma string wildcards `*` and `?` include line breaks. When a wildcard
 requires a `matches` regex, the generated condition sets `DotAll`; consumers
 must preserve this flag along with the pattern. Authored `Field|re` patterns
 keep ordinary regex newline behavior unless the `s` modifier is supplied.
+When `startswith` or `endswith` is chained with `re`, the regex projection adds
+absolute field boundaries as `\A(?:pattern)` or `(?:pattern)\z`. These remain
+absolute when `m` makes authored `^` and `$` anchors match line breaks. Sigma's
+regex modifier specifies PCRE, and Go regexp also supports these anchors;
+JavaScript and Lucene do not. Consumers using another regex flavor must
+translate the boundaries or reject the condition rather than use the pattern
+unchanged.
 
 An authored `Field: null` sets `Condition.NullTest` in both expressions and
 flat conditions. This flag is authoritative: it denotes a symbolic Sigma null

@@ -377,9 +377,9 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 	case kindRegex:
 		pattern := text
 		if spec.openStart && !spec.openEnd {
-			pattern = "(?:" + pattern + ")$"
+			pattern = "(?:" + pattern + `)\z`
 		} else if spec.openEnd && !spec.openStart {
-			pattern = "^(?:" + pattern + ")"
+			pattern = `\A(?:` + pattern + ")"
 		}
 		base.Operator, base.Value = "matches", pattern
 		base.CaseSensitive, base.Multiline, base.DotAll = !spec.reFlagI, spec.reFlagM, spec.reFlagS
