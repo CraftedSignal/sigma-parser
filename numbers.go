@@ -40,7 +40,10 @@ func decodeNumber(node *yaml.Node, b *parseBudget) (numberScalar, error) {
 		raw = strings.ReplaceAll(raw, "_", "")
 	}
 	var text, legacy string
-	integerForm := node.Tag == "!!int" || (node.Tag == "!!float" && lexicalInteger(raw))
+	// yaml_order's legacy large-integer fallback only treated plain implicit
+	// float-tagged integer text as an integer. Explicitly tagged !!float values
+	// remain float thresholds regardless of their lexical digits.
+	integerForm := node.Tag == "!!int" || (node.Tag == "!!float" && node.Style == 0 && lexicalInteger(raw))
 	if node.Tag == "!!int" {
 		unsigned := raw
 		if len(raw) > 0 && (raw[0] == '+' || raw[0] == '-') {

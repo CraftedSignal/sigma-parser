@@ -167,3 +167,33 @@ detection:
 		}
 	}
 }
+
+func TestExplicitFloatTagPreservesFloatClassification(t *testing.T) {
+	for _, value := range []string{"!!float '9007199254740993'", "!!float 9007199254740993"} {
+		source := `title: Explicit float threshold
+correlation:
+    type: event_count
+    rules: [rule]
+    timespan: 1h
+    condition:
+        gte: ` + value + `
+---
+name: rule
+detection:
+    selection: {x: y}
+    condition: selection
+`
+		file := ExtractFile(source)
+		if len(file.Errors) != 0 || len(file.Correlations) != 1 {
+			t.Errorf("explicit float %q was rejected: %+v", value, file)
+			continue
+		}
+		condition := file.Correlations[0].Conditions[0]
+		if condition.NumberText != "9007199254740993" || condition.Value != 9007199254740992 {
+			t.Errorf("explicit float %q lost exact or compatibility value: %+v", value, condition)
+		}
+		if !strings.Contains(strings.Join(file.Warnings, " "), "decimal projection") {
+			t.Errorf("explicit float %q omitted the precision warning: %v", value, file.Warnings)
+		}
+	}
+}
