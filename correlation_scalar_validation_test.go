@@ -192,8 +192,18 @@ func assertCorrelationRejectedAtomically(t *testing.T, input, diagnostic string)
 			if err := json.Unmarshal(encoded, &decoded); err != nil {
 				t.Fatal(err)
 			}
-			if _, exists := decoded["correlations"]; exists {
-				t.Fatalf("invalid correlation leaked into JSON: %s", encoded)
+			for _, key := range []string{"Rules", "Correlations"} {
+				raw, exists := decoded[key]
+				if !exists {
+					t.Fatalf("JSON omitted %s: %s", key, encoded)
+				}
+				var items []json.RawMessage
+				if err := json.Unmarshal(raw, &items); err != nil {
+					t.Fatalf("JSON %s is not a collection: %s: %v", key, encoded, err)
+				}
+				if len(items) != 0 {
+					t.Fatalf("invalid correlation leaked into JSON %s: %s", key, encoded)
+				}
 			}
 		})
 	}
