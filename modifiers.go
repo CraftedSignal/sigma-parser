@@ -483,6 +483,12 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 			// represented as an existence test on the empty field name.
 			leaf.Operator, leaf.Value = "matches", ".*"
 		}
+		if leaf.Operator == "exists" && !binary {
+			// An all-star string is a wildcard match, even though its legacy
+			// projection uses exists. Preserve the authoritative distinction
+			// from an authored |exists predicate, including for null fields.
+			leaf.WildcardValue = wildcardOperand(variant, b)
+		}
 		// Sigma wildcards consume arbitrary characters, including line breaks.
 		// Authored regular expressions returned above retain their explicit flags.
 		if leaf.Operator == "matches" {
