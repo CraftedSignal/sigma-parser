@@ -73,21 +73,22 @@ func isKeywordModifierChain(parts []string) bool {
 
 // fieldSpec is a detection field with its modifier chain interpreted.
 type fieldSpec struct {
-	budget    *parseBudget
-	field     string
-	kind      valueKind
-	compare   string // ">", ">=", "<" or "<=" for kindCompare
-	datePart  string // minute, hour, day, week, month or year
-	steps     []string
-	openStart bool // contains or endswith applies
-	openEnd   bool // contains or startswith applies
-	cased     bool
-	reFlagI   bool
-	reFlagM   bool
-	reFlagS   bool
-	allOf     bool
-	negated   bool
-	expand    bool
+	budget          *parseBudget
+	field           string
+	kind            valueKind
+	compare         string // ">", ">=", "<" or "<=" for kindCompare
+	datePart        string // minute, hour, day, week, month or year
+	steps           []string
+	openStart       bool // contains or endswith applies
+	openEnd         bool // contains or startswith applies
+	cased           bool
+	reFlagI         bool
+	reFlagM         bool
+	reFlagS         bool
+	allOf           bool
+	negated         bool
+	expand          bool
+	expandStepIndex int
 }
 
 // parseFieldSpec interprets "Field|mod1|mod2" with the modifier rules of the
@@ -99,7 +100,7 @@ func parseFieldSpec(fieldWithMods string, budgets ...*parseBudget) (fieldSpec, [
 	b.step(len(fieldWithMods) + 1)
 	b.node(strings.Count(fieldWithMods, "|") + 1)
 	parts := strings.Split(fieldWithMods, "|")
-	spec := fieldSpec{field: parts[0], budget: b}
+	spec := fieldSpec{field: parts[0], budget: b, expandStepIndex: -1}
 	var errs []string
 	fail := func(format string, args ...any) { errs = append(errs, b.formatError(format, args...)) }
 	if fieldWithMods != "" && spec.field == "" && !isKeywordModifierChain(parts) {
@@ -186,6 +187,9 @@ func parseFieldSpec(fieldWithMods string, budgets ...*parseBudget) (fieldSpec, [
 			if (spec.kind != kindString && spec.kind != kindRegex) || spec.datePart != "" {
 				fail("expand requires a string or regular expression")
 			}
+			if !spec.expand {
+				spec.expandStepIndex = len(spec.steps)
+			}
 			spec.expand = true
 		default:
 			fail("unsupported modifier %q", raw)
@@ -264,6 +268,42 @@ func fieldExpression(fieldWithMods string, raw any, budgets ...*parseBudget) (*E
 		units = nil
 	}
 	return negateIf(expr, spec.negated), units, nil
+}
+
+// expansionPlaceholders recognizes Sigma's percent-delimited placeholders.
+func expansionPlaceholders(value string) []string {
+	open := -1
+	var placeholders []string
+	for i := 0; i < len(value); i++ {
+		if value[i] != '%' {
+			continue
+		}
+		if open >= 0 {
+			valid := i > open+1
+			for j := open + 1; valid && j < i; j++ {
+				valid = value[j] >= '!' && value[j] <= '~' && value[j] != '%'
+			}
+			if valid {
+				placeholders = append(placeholders, value[open:i+1])
+			}
+			open = -1
+		} else {
+			open = i
+		}
+	}
+	return placeholders
+}
+
+func sameStrings(left, right []string) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if left[i] != right[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // fieldValues retains whether values were authored as a list.
@@ -433,7 +473,51 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 		variants = []sigmaString{parseSigmaString(text)}
 	}
 	binary := false
-	for _, step := range spec.steps {
+	expectedPlaceholders := expansionPlaceholders(text)
+	expandedAtBoundary := false
+	expansionMarkerRemains := false
+	applyExpansionBoundary := func() string {
+		expandedAtBoundary = true
+		if len(expectedPlaceholders) == 0 {
+			return ""
+		}
+		base.RequiresExpansion = false
+		placeholderState := -1
+		for _, variant := range variants {
+			length := 0
+			for _, part := range variant {
+				length += len(part.text)
+			}
+			b.step(length)
+			actual := expansionPlaceholders(variant.literal())
+			if len(actual) == 0 {
+				if placeholderState == 1 {
+					return "a value-transform modifier produced inconsistent expansion placeholders"
+				}
+				placeholderState = 0
+				continue
+			}
+			if !sameStrings(actual, expectedPlaceholders) {
+				return "a value-transform modifier changed an expansion placeholder before expand"
+			}
+			if placeholderState == 0 {
+				return "a value-transform modifier produced inconsistent expansion placeholders"
+			}
+			placeholderState = 1
+			expansionMarkerRemains = true
+			base.RequiresExpansion = true
+		}
+		return ""
+	}
+	for index, step := range spec.steps {
+		if spec.expand && !expandedAtBoundary && index == spec.expandStepIndex {
+			if message := applyExpansionBoundary(); message != "" {
+				return nil, []string{b.formatError("field %q: %s", spec.field, message)}
+			}
+		}
+		if expandedAtBoundary && expansionMarkerRemains && valueTransforms[step] {
+			return nil, []string{b.formatError("field %q: expand cannot precede a value-transform modifier when the operand contains a placeholder", spec.field)}
+		}
 		next, err := applyStringStep(step, variants, b)
 		if err != "" {
 			return nil, []string{b.formatError("field %q: %s", spec.field, err)}
@@ -444,6 +528,11 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 			binary = true
 		case "base64", "base64offset":
 			binary = false
+		}
+	}
+	if spec.expand && !expandedAtBoundary {
+		if message := applyExpansionBoundary(); message != "" {
+			return nil, []string{b.formatError("field %q: %s", spec.field, message)}
 		}
 	}
 	b.node(len(variants))
