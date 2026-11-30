@@ -20,8 +20,10 @@ Correlation thresholds now expose `CorrelationCondition.NumberText` and JSON's
 can be rounded; use `NumberText` whenever it is non-empty. Precision-changing
 thresholds whose normalized decimal differs from the float projection add a
 file warning to help existing consumers find places where they still rely on
-`Value`. Integer-form thresholds that cannot be represented exactly as
-`float64` remain errors. Adding `NumberText` is additive for JSON and keyed Go
+`Value`. Implicit integer-form thresholds that cannot be represented exactly
+as `float64` remain errors; explicitly tagged `!!float` values retain float
+semantics even when their source digits look like an integer. Adding
+`NumberText` is additive for JSON and keyed Go
 literals, but callers using unkeyed `CorrelationCondition` literals must add
 the new field or switch to keyed literals.
 
