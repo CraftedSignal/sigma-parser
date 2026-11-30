@@ -30,3 +30,7 @@ the new field or switch to keyed literals.
 For Boolean groups, use `ParseResult.Expression` or
 `SemanticQuery.Expression`. The legacy `Conditions` projections cannot encode
 arbitrary parentheses, though they retain each leaf's modifier metadata.
+
+Modifier chains that combine `expand` with `base64`, `base64offset`, a UTF
+encoding, or `windash` now report an error in either order. The current condition
+model cannot preserve the ordered placeholder processing those chains require.
