@@ -31,6 +31,8 @@ jobs:
         with:
           go-version: '1.26.11'
           cache: true
+      - name: Build production packages
+        run: GOWORK=off go build ./...
       - name: Run parser and SigmaHQ conformance tests
         env:
           SIGMAHQ_CORPUS_PATH: ${{ github.workspace }}/.upstream/sigma
