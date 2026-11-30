@@ -374,9 +374,14 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 		if !isMap {
 			fail("condition must be a mapping of comparisons")
 		}
+		seenConditionField := false
 		for _, entry := range condition {
 			b.step(1)
 			if entry.key == "field" {
+				if seenConditionField {
+					fail("condition has duplicate field entries")
+				}
+				seenConditionField = true
 				if fields, isList := entry.value.([]any); c.Type == CorrelationValueCount && isList {
 					valid := len(fields) > 0
 					for _, rawField := range fields {
