@@ -17,7 +17,7 @@ func TestKeywordWildcardScopeAcrossProjections(t *testing.T) {
 			if negated {
 				condition = "not keywords"
 			}
-			source := fmt.Sprintf("title: Keyword\nname: keyword_rule\ndetection:\n  keywords: [%q]\n  condition: %s\n", value, condition)
+			source := fmt.Sprintf("title: Keyword\nname: keyword_rule\nlogsource: {category: test}\ndetection:\n  keywords: [%q]\n  condition: %s\n", value, condition)
 			r, s, f := ExtractConditions(source), AnalyzeQuery(source), ExtractFile(source)
 			if len(r.Errors)+len(s.Errors)+len(f.Errors) > 0 {
 				t.Fatalf("errors: %v %v %v", r.Errors, s.Errors, f.Errors)
@@ -61,7 +61,7 @@ func TestKeywordWildcardScopeAcrossProjections(t *testing.T) {
 }
 
 func TestKeywordWildcardPreservesFieldedExistence(t *testing.T) {
-	r := ExtractConditions("title: Field\ndetection:\n  sel: {User: '*'}\n  condition: sel\n")
+	r := ExtractConditions("title: Field\nlogsource: {category: test}\ndetection:\n  sel: {User: '*'}\n  condition: sel\n")
 	if len(r.Errors) > 0 || len(r.Conditions) != 1 {
 		t.Fatalf("%+v", r)
 	}
@@ -72,7 +72,7 @@ func TestKeywordWildcardPreservesFieldedExistence(t *testing.T) {
 }
 
 func TestKeywordWildcardListIdentityAndGrouping(t *testing.T) {
-	source := "title: Keywords\ndetection:\n  keywords: ['*', '**', '', '?', '\\*']\n  field: {User: '*'}\n  condition: not (keywords and field)\n"
+	source := "title: Keywords\nlogsource: {category: test}\ndetection:\n  keywords: ['*', '**', '', '?', '\\*']\n  field: {User: '*'}\n  condition: not (keywords and field)\n"
 	r, s := ExtractConditions(source), AnalyzeQuery(source)
 	if len(r.Errors)+len(s.Errors) > 0 {
 		t.Fatalf("errors %v %v", r.Errors, s.Errors)
@@ -99,7 +99,7 @@ func TestKeywordWildcardListIdentityAndGrouping(t *testing.T) {
 }
 
 func TestKeywordWildcardResourceLimitsAndCancellation(t *testing.T) {
-	source := "title: Keywords\ndetection:\n  keywords: ['*']\n  condition: keywords\n"
+	source := "title: Keywords\nlogsource: {category: test}\ndetection:\n  keywords: ['*']\n  condition: keywords\n"
 	limits := defaultParseLimits()
 	limits.outputBytes = 1
 	r := extractWithTestLimits(source, limits)
