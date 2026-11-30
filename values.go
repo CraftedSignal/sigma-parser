@@ -4,7 +4,6 @@ import (
 	"encoding/base64"
 	"regexp"
 	"strings"
-	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
 )
@@ -98,9 +97,8 @@ func (s sigmaString) withWildcardSuffix() sigmaString {
 // interchangeable for Windows command-line flags.
 var windashVariants = []rune{'-', '/', '–', '—', '―'}
 
-// windash expands every flag character that starts a word (a dash or slash
-// not preceded by a word character and followed by one, like pySigma's
-// \B[-/]\b) into each windash variant, returning all permutations.
+// windash expands every occurrence of the five interchangeable characters,
+// including in-word, adjacent and trailing occurrences (Sigma appendix v2.1.0).
 func windash(s sigmaString, budgets ...*parseBudget) []sigmaString {
 	b := budgetFrom(budgets)
 	out := []sigmaString{nil}
@@ -136,12 +134,10 @@ func windashTexts(text string, budgets ...*parseBudget) []string {
 	// prefix would itself be quadratic even when there is no flag expansion.
 	texts := []string{""}
 	start := 0
-	var previous rune
 	for index, r := range text {
 		b.step(1)
 		_, width := utf8.DecodeRuneInString(text[index:])
-		following, _ := utf8.DecodeRuneInString(text[index+width:])
-		if isWindashChar(r) && (index == 0 || !isWordRune(previous)) && index+width < len(text) && isWordRune(following) {
+		if isWindashChar(r) {
 			count := b.product(len(texts), len(windashVariants), b.limits.variants-b.variants, "variants")
 			b.variant(count)
 			b.node(count)
@@ -158,7 +154,6 @@ func windashTexts(text string, budgets ...*parseBudget) []string {
 			texts = next
 			start = index + width
 		}
-		previous = r
 	}
 	for i := range texts {
 		length := len(texts[i]) + len(text[start:])
@@ -176,10 +171,6 @@ func isWindashChar(r rune) bool {
 		}
 	}
 	return false
-}
-
-func isWordRune(r rune) bool {
-	return r == '_' || unicode.IsLetter(r) || unicode.IsNumber(r)
 }
 
 // Encoding transformations apply to literal text only; Sigma does not allow
