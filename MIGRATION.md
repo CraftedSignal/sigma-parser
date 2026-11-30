@@ -1,5 +1,13 @@
 # Modifier and null preservation
 
+`contains|fieldref`, `startswith|fieldref`, and `endswith|fieldref` now report
+errors, including when other modifiers intervene. These previously produced a
+field reference even though the position modifier introduced wildcards. Use
+`fieldref` before the position modifier when that is the intended match.
+Numeric comparison and `fieldref` combinations remain supported in either order
+as a parser extension. As with other invalid entries, callers must check
+`Errors` before consuming results, which may contain valid sibling entries.
+
 Unfielded keyword values consisting only of `*` characters (and the empty
 keyword string) now produce `Operator == "matches"`, `Value == ".*"`,
 `DotAll == true`, and authoritative `WildcardValue` tokens. Previously they

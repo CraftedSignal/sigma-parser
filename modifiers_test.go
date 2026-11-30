@@ -215,11 +215,9 @@ func TestFieldReferences(t *testing.T) {
 	if len(leaves) != 2 || leaves[0].ValueReference != "TargetUserName" || leaves[1].ValueReference != "UserName" || leaves[0].Operator != "=" {
 		t.Fatalf("expected one equality reference per field, got %+v", leaves)
 	}
-	for _, field := range []string{"Image|fieldref|endswith", "Image|endswith|fieldref"} {
-		leaves = expressionLeaves(mustFieldExpression(t, field, "OriginalFileName"))
-		if leaves[0].Operator != "endswith" || leaves[0].ValueReference != "OriginalFileName" {
-			t.Fatalf("%s: expected an endswith field reference, got %+v", field, leaves[0])
-		}
+	leaves = expressionLeaves(mustFieldExpression(t, "Image|fieldref|endswith", "OriginalFileName"))
+	if leaves[0].Operator != "endswith" || leaves[0].ValueReference != "OriginalFileName" {
+		t.Fatalf("expected an endswith field reference, got %+v", leaves[0])
 	}
 }
 

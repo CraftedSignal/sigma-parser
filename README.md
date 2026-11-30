@@ -249,6 +249,10 @@ produce diagnostics in `Errors`. Position modifiers (`contains`, `startswith`,
 and `endswith`) cannot follow a time modifier, whose result is numeric.
 Comparison modifier chains accept at most one of `gt`, `gte`, `lt`, and `lte`;
 a second comparison diagnoses an invalid chain rather than replacing the first.
+Position modifiers before `fieldref` now report an error because they introduce
+wildcards into the field name. Put `fieldref` first to match a referenced field
+with `contains`, `startswith`, or `endswith`. Single numeric comparisons with
+`fieldref` in either order remain supported as a parser extension.
 Placeholder expansion applies to strings and regular expressions: `expand|fieldref`
 is accepted, while `fieldref|expand` diagnoses an incompatible converted type.
 For safety, `expand` cannot be combined with encoding or `windash` value

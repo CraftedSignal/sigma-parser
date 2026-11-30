@@ -154,8 +154,11 @@ func parseFieldSpec(fieldWithMods string, budgets ...*parseBudget) (fieldSpec, [
 			}
 			spec.kind = kindExists
 		case modifier == "fieldref":
-			// A reference may follow a comparison (gt|fieldref) or a match
-			// position (endswith|fieldref, the same as fieldref|endswith).
+			// Position modifiers introduce wildcards, so they cannot precede
+			// a field reference. Numeric comparisons are a supported extension.
+			if spec.openStart || spec.openEnd {
+				fail("fieldref cannot follow a position modifier")
+			}
 			positioned := spec.kind == kindString && spec.datePart == "" && onlyPositionSteps(spec.steps)
 			if !positioned && (spec.kind != kindCompare || spec.datePart != "") {
 				fail("fieldref modifier only applies to an unmodified value")
