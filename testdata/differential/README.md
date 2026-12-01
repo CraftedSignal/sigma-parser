@@ -1,8 +1,8 @@
 # Pinned pySigma differential checks
 
-Normal `go test ./...` skips the three pySigma differential families before
+Normal `go test ./...` skips the four pySigma differential families before
 starting any subprocess when neither oracle environment variable is set. It does not need Python, a checkout, or network access.
-The required SigmaHQ conformance workflow runs all three pinned oracle families
+The required SigmaHQ conformance workflow runs all four pinned oracle families
 on pull requests, main pushes, scheduled runs, and manual runs. Release
 validation calls that workflow, so publishing waits for the oracle too.
 CI pins Python 3.11.14, the source revision below, and all runtime dependencies.
@@ -23,6 +23,15 @@ shared ASCII wildcard tokens through UTF-16 encodings and
 case family compares resulting `SigmaCasedString` markers with public Go
 `CaseSensitive` flags, including both orders of encodings, actual and no-op
 windash, position modifiers, expand, fieldref, and mixed/restoring chains.
+
+`TestPySigmaConditionStructuralDifferential` eagerly parses 27 curated condition
+cases and compares normalized boolean trees, including map AND, list OR,
+precedence, negation, selector expansion, private-identifier exclusion, condition
+lists, and invalid syntax/undefined selectors. Three cases explicitly require
+Go's documented numeric-quantifier extension to be accepted while pySigma rejects
+it. Normalization flattens associative groups and sorts commutative children;
+it preserves NOT scope and rejects semantic flags outside literal equality and
+keyword matching. Pinned `google-re2` supplies pySigma's default selector engine.
 
 ## One-time local setup
 
@@ -48,7 +57,7 @@ From the Go repository root:
 ```sh
 SIGMA_PYSIGMA_PYTHON=/tmp/sigma-pysigma-venv/bin/python \
 SIGMA_PYSIGMA_PATH=/tmp/sigma-pysigma-reference \
-GOWORK=off go test ./... -run '^TestPySigma(CorrelationGenerate|BinaryWildcard|ModifierCase)Differential$' -count=1
+GOWORK=off go test ./... -run '^TestPySigma(CorrelationGenerate|BinaryWildcard|ModifierCase|ConditionStructural)Differential$' -count=1
 ```
 
 Both variables are required once either is explicitly set. A wrong revision,
