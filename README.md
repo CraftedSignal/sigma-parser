@@ -158,6 +158,20 @@ algorithm; the [specification change](https://github.com/SigmaHQ/sigma-specifica
 identifies distinct field-value tuples as its motivation. This API preserves the
 fields and does not resolve that interpretation or execute a correlation.
 
+For `value_percentile`, V2 also preserves the newer SigmaHQ guide's explicit
+integer `condition.percentile` as `CorrelationV2.Percentile` (JSON `percentile`):
+a decimal integer string, or absent when the option was not authored. V2
+consumers **must** check it: the explicit option specifies the percentile of a
+numeric field, whereas the optionless form follows the formal specification's
+percentage-of-occurrences example. The exact option is separate from the
+comparison thresholds in `Conditions`; it is never converted to a float. V2
+supports YAML integer values for this option and diagnoses other scalar forms as
+unsupported; it does not validate the percentile's range or execute it. A target
+must validate the range and its interpretation. The existing `ExtractFile`
+APIs continue to reject the explicit option. See the [SigmaHQ guide](https://sigmahq.io/docs/meta/correlations.html)
+and [formal specification](https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-correlation-rules-specification.md#value-percentile-value_percentile)
+for the differing descriptions.
+
 Correlation `generate` accepts a YAML Boolean at either the document level or
 inside `correlation`. A true value in either location permits referenced
 rules to match independently, including referenced correlation rules. If any other

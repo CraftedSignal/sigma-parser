@@ -1,3 +1,15 @@
+# Explicit percentile metadata
+
+`FileV2` correlations can carry an authoritative `percentile` JSON field
+(`CorrelationV2.Percentile` in Go), containing the exact decimal integer option
+from `condition.percentile`. A non-nil option identifies the newer
+percentile-of-numeric-values form; nil retains the formal optionless
+percentage-of-occurrences form. Consumers must check the field before choosing
+an interpretation. Other option scalar forms remain unsupported and receive an
+error; the parser does not enforce a percentile range. `ExtractFile` and
+`ExtractFileContext` still reject the explicit option. Adding this field to
+`CorrelationV2` changes unkeyed Go composite literals; use keyed literals.
+
 # Opt-in multi-field correlation metadata
 
 `ExtractFileV2` and `ExtractFileV2Context` expose `MetricFields` on a separate

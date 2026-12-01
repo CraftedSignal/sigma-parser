@@ -25,6 +25,11 @@ type CorrelationV2 struct {
 	MetricFields                   []string
 	Conditions                     []CorrelationCondition
 	Generate                       bool
+	// Percentile is the exact decimal integer option from condition.percentile,
+	// or nil when absent. Its presence identifies the newer percentile-of-values
+	// form; it is distinct from the optionless formal-specification form.
+	// Consumers must validate any bounds required by their target.
+	Percentile *string `json:"percentile,omitempty"`
 }
 
 // CorrelationRuleV2 refers to a detection rule or another V2 correlation.
@@ -44,6 +49,7 @@ func ExtractFileV2(yamlContent string) *FileV2 {
 func ExtractFileV2Context(ctx context.Context, yamlContent string) *FileV2 {
 	return guarded(ctx, yamlContent, func(b *parseBudget) *FileV2 {
 		b.metricFields = make(map[*Correlation][]string)
+		b.percentiles = make(map[*Correlation]string)
 		f := extractFile(yamlContent, b)
 		return fileToV2(f, b)
 	}, func(message string) *FileV2 { return &FileV2{Errors: []string{message}} })
@@ -68,6 +74,12 @@ func fileToV2(f *File, b *parseBudget) *FileV2 {
 			Tags: append([]string(nil), c.Tags...), Type: c.Type, GroupBy: append([]string(nil), c.GroupBy...),
 			Timespan: c.Timespan, Conditions: append([]CorrelationCondition(nil), c.Conditions...), Generate: c.Generate}
 		memo[c] = result
+		if percentile, ok := b.percentiles[c]; ok {
+			b.node(1)
+			b.step(len(percentile) + 1)
+			b.output(len(percentile))
+			result.Percentile = &percentile
+		}
 		fields := b.metricFields[c]
 		if len(fields) == 0 && c.Field != "" {
 			fields = []string{c.Field}

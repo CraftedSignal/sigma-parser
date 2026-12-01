@@ -46,6 +46,7 @@ type parseBudget struct {
 	// Non-nil only for the opt-in correlation API. Legacy results never
 	// contain a partial projection of a multi-field metric.
 	metricFields map[*Correlation][]string
+	percentiles  map[*Correlation]string
 }
 
 func newParseBudget(ctx context.Context, limits parseLimits) *parseBudget {
@@ -255,6 +256,10 @@ func (b *parseBudget) correlationOutput(correlation *Correlation) {
 	b.output(len(correlation.Title) + len(correlation.ID) + len(correlation.Name) + len(correlation.Status) + len(correlation.Level) + len(correlation.Field) + len(correlation.Timespan))
 	if fields := b.metricFields[correlation]; len(fields) > 0 {
 		b.stringsOutput(fields)
+	}
+	if text, ok := b.percentiles[correlation]; ok {
+		b.step(len(text) + 1)
+		b.output(len(text))
 	}
 	b.stringsOutput(correlation.Tags)
 	b.node(len(correlation.Conditions))

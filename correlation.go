@@ -377,8 +377,27 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 			fail("condition must be a mapping of comparisons")
 		}
 		seenConditionField := false
+		seenPercentile := false
 		for _, entry := range condition {
 			b.step(1)
+			if entry.key == "percentile" && b.percentiles != nil {
+				if seenPercentile {
+					fail("condition has duplicate percentile entries")
+				}
+				seenPercentile = true
+				value, ok := entry.value.(numberScalar)
+				if c.Type != CorrelationValuePercentile {
+					fail("condition.percentile is supported only for value_percentile")
+				} else if !ok || !value.integer || value.nonfinite {
+					fail("condition.percentile supports only YAML integer values")
+				} else {
+					b.node(1)
+					b.step(len(value.legacy) + 1)
+					b.output(len(value.legacy))
+					b.percentiles[c] = value.legacy
+				}
+				continue
+			}
 			if entry.key == "field" {
 				if seenConditionField {
 					fail("condition has duplicate field entries")
