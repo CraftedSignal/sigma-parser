@@ -52,6 +52,9 @@ func parseSigmaRules(yamlContent string, budgets ...*parseBudget) ([]*sigmaRule,
 	var rules []*sigmaRule
 	for _, document := range documents {
 		b.step(1)
+		if isGlobalFilterDocument(document) {
+			return nil, fmt.Errorf("%s", globalFilterLegacyError)
+		}
 		if isCorrelationDocument(document) {
 			continue
 		}
