@@ -16,6 +16,8 @@ import (
 type GlobalFilterV2 struct {
 	Title, ID, Description, Date, Modified, Taxonomy string
 	Name, Author                                     string  `json:",omitempty"`
+	License                                          *string `json:",omitempty"`
+	References, Tags                                 []string
 	RulesScalar                                      *string `json:",omitempty"`
 	LogSource                                        map[string]string
 	Rules                                            []string
@@ -92,6 +94,38 @@ func parseGlobalFilterV2(document orderedMap, b *parseBudget) (*GlobalFilterV2, 
 				} else {
 					out.Modified = text
 				}
+			}
+		case "license":
+			text, ok := entry.value.(string)
+			if !ok || entry.valueTag != "!!str" || entry.valueTagConflict {
+				return fail("license must be a string")
+			}
+			b.step(len(text) + 1)
+			b.node(1)
+			b.output(len(text))
+			out.License = &text
+		case "references", "tags":
+			values, ok := entry.value.([]any)
+			if !ok || entry.valueTag != "!!seq" || entry.valueTagConflict || len(entry.sequenceTags) != len(values) {
+				return fail(entry.key + " must be a string list")
+			}
+			b.node(1 + len(values))
+			b.output(2 + len(values)*2)
+			list := make([]string, 0, len(values))
+			for i, raw := range values {
+				b.step(1)
+				text, ok := raw.(string)
+				if !ok || entry.sequenceTags[i] != "!!str" {
+					return fail(entry.key + " entries must be strings")
+				}
+				b.step(len(text) + 1)
+				b.output(len(text))
+				list = append(list, text)
+			}
+			if entry.key == "references" {
+				out.References = list
+			} else {
+				out.Tags = list
 			}
 		case "logsource":
 			source, ok := entry.value.(orderedMap)
