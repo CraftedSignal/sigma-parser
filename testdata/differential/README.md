@@ -1,10 +1,15 @@
-# Optional pinned pySigma differential checks
+# Pinned pySigma differential checks
 
 Normal `go test ./...` skips `TestPySigmaCorrelationGenerateDifferential` before
 starting any subprocess. It does not need Python, a checkout, or network access.
-The existing mandatory CI remains unchanged.
+The required SigmaHQ conformance workflow runs the pinned correlation oracle
+on pull requests, main pushes, scheduled runs, and manual runs. Release
+validation calls that workflow, so publishing waits for the oracle too.
+CI pins Python 3.11.14, the source revision below, and all runtime dependencies.
+Its JSON result check rejects skipped or absent tests, even if `go test` exits
+successfully. Local opt-in remains optional.
 
-The optional test compares actual `ExtractFile` results with pySigma's
+The test compares actual `ExtractFile` results with pySigma's
 `SigmaCollection.get_output_rules()`, rather than a second set of handwritten
 expected outputs. Its 330 bounded cases cover explicit/default generate flags,
 detection and correlation targets, chains, shared references, references by ID
