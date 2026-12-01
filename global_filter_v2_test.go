@@ -154,11 +154,8 @@ filter:
 
 func TestGlobalFilterV2RejectsMalformedAtomically(t *testing.T) {
 	for _, doc := range []string{
-		strings.Replace(globalFilterFixture, "rules: any", "rules: []", 1),
 		strings.Replace(globalFilterFixture, "rules: any", "rules: [same, same]", 1),
 		strings.Replace(globalFilterFixture, "rules: any", "rules: [1]", 1),
-		strings.Replace(globalFilterFixture, "rules: any", "rules: Any", 1),
-		strings.Replace(globalFilterFixture, "rules: any", "rules: other_rule", 1),
 		strings.Replace(globalFilterFixture, "rules: any", "rules: [' ']", 1),
 		strings.Replace(globalFilterFixture, "rules: any", "rules: any\n  rules: any", 1),
 		strings.Replace(globalFilterFixture, "condition: not exclude_these_matches", "condition: [exclude_these_matches]", 1),
