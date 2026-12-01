@@ -9,3 +9,4 @@ pyparsing==3.3.3
 PyYAML==6.0.4
 requests==2.34.2
 urllib3==2.8.0
+google-re2==1.1.20251105

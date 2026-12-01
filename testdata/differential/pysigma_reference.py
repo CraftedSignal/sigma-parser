@@ -18,6 +18,39 @@ def git(reference, *args):
     ).stdout.strip()
 
 
+def structural_tree(node):
+    """Normalize associative/commutative groups without erasing NOT scope.
+
+    This bounded oracle supports only the literal string fixture vocabulary;
+    unknown node/value kinds fail loudly instead of silently comparing reprs.
+    """
+    from sigma.conditions import (ConditionAND, ConditionOR, ConditionNOT,
+                                  ConditionFieldEqualsValueExpression,
+                                  ConditionValueExpression)
+    from sigma.types import SigmaString
+    if type(node) in (ConditionFieldEqualsValueExpression, ConditionValueExpression):
+        if type(node.value) is not SigmaString or any(type(part) is not str for part in node.value.s):
+            raise ValueError(f"unsupported structural oracle value {type(node.value)}")
+        field = node.field if type(node) is ConditionFieldEqualsValueExpression else ""
+        return json.dumps(["eq", field, str(node.value)], separators=(",", ":"), ensure_ascii=False)
+    operators = {ConditionAND: "and", ConditionOR: "or", ConditionNOT: "not"}
+    op = operators.get(type(node))
+    if op is None:
+        raise ValueError(f"unsupported structural oracle node {type(node)}")
+    children = []
+    def append_child(child):
+        if op in ("and", "or") and type(child) is type(node):
+            for nested in child.args:
+                append_child(nested)
+        else:
+            children.append(structural_tree(child))
+    for child in node.args:
+        append_child(child)
+    if len(children) == 1 and op != "not":
+        return children[0]
+    return op + "(" + ",".join(sorted(children)) + ")"
+
+
 def main():
     if sys.version_info < (3, 11):
         raise ValueError("pySigma reference requires Python 3.11 or newer")
@@ -55,6 +88,21 @@ def main():
         raise ValueError("reference requires 1..512 cases")
     results = []
     for case in cases:
+        if case.get("structural"):
+            # Accessing .parsed is essential: constructing a collection alone
+            # leaves condition syntax and identifier resolution lazy.
+            from sigma.exceptions import SigmaError
+            try:
+                collection = SigmaCollection.from_dicts(case["documents"])
+                from sigma.conditions import ConditionOR
+                parsed = [condition.parsed for rule in collection.rules
+                          for condition in rule.detection.parsed_condition]
+                # A condition list produces independent queries linked by OR.
+                trees = [structural_tree(ConditionOR(parsed))]
+                results.append({"name": case["name"], "accepted": True, "trees": trees})
+            except SigmaError:
+                results.append({"name": case["name"], "accepted": False, "trees": []})
+            continue
         collection = SigmaCollection.from_dicts(case["documents"])
         if case.get("case_order"):
             from sigma.types import SigmaCasedString, SigmaExpansion

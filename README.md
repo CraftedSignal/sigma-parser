@@ -559,8 +559,9 @@ AGPL-3.0 - see [LICENSE](LICENSE) for details.
 ## Optional reference differential testing
 
 The [pinned local pySigma harness](testdata/differential/README.md) compares
-correlation generation outputs, binary wildcard tokens, and modifier case semantics
-across bounded shared-domain matrices. These three oracle families are mandatory
+correlation generation outputs, binary wildcard tokens, modifier case semantics,
+and eagerly resolved condition structures across bounded shared-domain matrices.
+These four oracle families are mandatory
 in the SigmaHQ conformance workflow and release validation; they skip in normal
 Go tests without the oracle environment and introduce no Python or network
 requirement for those local runs.
