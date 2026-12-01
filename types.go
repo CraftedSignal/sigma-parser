@@ -148,8 +148,9 @@ const (
 	CorrelationValueSum CorrelationType = "value_sum"
 	// CorrelationValueAvg averages the numeric field Field.
 	CorrelationValueAvg CorrelationType = "value_avg"
-	// CorrelationValuePercentile compares the share, in percent, of the
-	// group's events that carry each value of Field.
+	// CorrelationValuePercentile without an explicit option compares the share,
+	// in percent, of the group's events carrying each field value. V2 may
+	// additionally carry an explicit percentile-of-values option.
 	CorrelationValuePercentile CorrelationType = "value_percentile"
 	// CorrelationTemporal requires the referenced rules to match within the
 	// timespan, in any order.
