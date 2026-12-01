@@ -43,6 +43,9 @@ type parseBudget struct {
 	depth, documents, nodes, decodedBytes   int
 	variants, conditions, outputBytes, work int
 	active                                  map[*yaml.Node]bool
+	// Non-nil only for the opt-in correlation API. Legacy results never
+	// contain a partial projection of a multi-field metric.
+	metricFields map[*Correlation][]string
 }
 
 func newParseBudget(ctx context.Context, limits parseLimits) *parseBudget {
@@ -250,6 +253,9 @@ func (b *parseBudget) correlationOutput(correlation *Correlation) {
 	b.node(1)
 	defer b.enter()()
 	b.output(len(correlation.Title) + len(correlation.ID) + len(correlation.Name) + len(correlation.Status) + len(correlation.Level) + len(correlation.Field) + len(correlation.Timespan))
+	if fields := b.metricFields[correlation]; len(fields) > 0 {
+		b.stringsOutput(fields)
+	}
 	b.stringsOutput(correlation.Tags)
 	b.node(len(correlation.Conditions))
 	for _, condition := range correlation.Conditions {

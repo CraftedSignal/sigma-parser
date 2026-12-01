@@ -403,8 +403,19 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 						fieldListRejected = true
 						fail("value_count condition.field list must contain non-empty strings")
 					case len(fields) > 1:
-						fieldListRejected = true
-						fail("multi-field value_count condition.field is unsupported")
+						if b.metricFields == nil {
+							fieldListRejected = true
+							fail("multi-field value_count condition.field is unsupported")
+						} else {
+							b.node(len(fields))
+							values := make([]string, len(fields))
+							for i, value := range fields {
+								b.step(1)
+								values[i] = b.formatValue(value)
+							}
+							b.metricFields[c] = values
+							c.Field = ""
+						}
 					default:
 						c.Field = b.formatValue(fields[0])
 					}
@@ -440,7 +451,7 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 	}
 	needsField := c.Type == CorrelationValueCount || c.Type == CorrelationValueSum ||
 		c.Type == CorrelationValueAvg || c.Type == CorrelationValuePercentile
-	if needsField && c.Field == "" && !fieldListRejected {
+	if needsField && c.Field == "" && len(b.metricFields[c]) == 0 && !fieldListRejected {
 		fail("%s needs a field", c.Type)
 	}
 	if !needsField && c.Field != "" {

@@ -1,3 +1,13 @@
+# Opt-in multi-field correlation metadata
+
+`ExtractFileV2` and `ExtractFileV2Context` expose `MetricFields` on a separate
+correlation graph, preserving all value-count fields. A scalar metric field is
+a one-element list. The original APIs and `Correlation.Field` remain unchanged
+and still reject multi-field lists, so existing consumers cannot silently drop
+fields. V2 consumers must handle the complete list as one metric and determine
+how their target implements the Sigma AND wording; see the README for the
+specification ambiguity and the tuple-count motivation.
+
 # Modifier and null preservation
 
 Conditions using `expand` now include `expansion.source` and ordered
