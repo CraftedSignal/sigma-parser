@@ -321,6 +321,49 @@ that this parser does not represent.
 Invalid ordinary entries can leave other valid entries in a partial result,
 so callers should check `Errors`.
 
+## Unapplied global filters (FileV2)
+
+`ExtractFileV2` and `ExtractFileV2Context` preserve dedicated Sigma global-filter
+documents in `FileV2.Filters`. Filters remain separate from event rules and
+correlations, including in filter-only or interleaved files. `DetectionRules()`
+does not include them. They are **not applied**: detection/correlation graphs,
+conditions and outputs are unchanged.
+
+Each `GlobalFilterV2` retains ordered, exact unresolved `Rules` references, or
+`AnyRule=true` for the guide's scalar `rules: any`. A list containing the literal
+name `any` remains a list. Referenced rules need not be present. No rule-name/ID
+resolution, logsource matching, taxonomy conversion or implicit negation is
+performed. Consumers must implement those separate conversion policies.
+
+`Condition` retains the authored string. `Expression` resolves that condition
+against ordered named `Selections`, each of which also owns its independent
+expression tree, including unused selections. Existing typed `Condition` operands
+preserve numbers, Boolean/null tests, wildcards, field references and expansion
+requirements. Inclusion and exclusion follow the authored condition's polarity;
+the parser adds no extra `not`.
+
+The supported metadata is `title`, optional `id`, `description`, `date`,
+`modified`, and `taxonomy`, plus mandatory string-valued `logsource` attributes
+(including `definition` or custom names). IDs are preserved strings; UUID v4 is
+recommended by the specification, not required here. Dates use `YYYY-MM-DD`.
+Unknown metadata fields and unsupported types diagnose rather than disappear.
+Selections are mappings or lists; arbitrary and multiple selection names are
+supported. Conditions must be Boolean selector strings: condition lists and
+aggregation pipes are unsupported. Malformed filter-bearing files return only
+diagnostics, with no partial rules, correlations or filters. Legacy APIs
+`ExtractConditions`, `AnalyzeQuery` and `ExtractFile` explicitly reject filter
+files atomically; opt in to FileV2 to preserve them.
+
+The formal [filter specification](https://sigmahq.io/sigma-specification/specification/sigma-filters-specification.html)
+and [JSON schema](https://github.com/SigmaHQ/sigma-specification/blob/main/json-schema/sigma-filters-schema.json)
+define the nonempty unique string target list and mapping/list selections.
+The [SigmaHQ guide](https://sigmahq.io/docs/meta/filters) additionally documents
+scalar `rules: any`, arbitrary selection names and authored inclusion/exclusion.
+The parser supports both documented forms without inventing logsource matching
+or evaluation semantics. YAML merge/alias handling, duplicate-key diagnostics,
+shared cancellation and cumulative work/condition/output limits apply to filters;
+named and resolved trees are charged separately per published occurrence.
+
 ## Resource bounds and cancellation
 
 `ExtractConditions`, `ExtractFile`, and `AnalyzeQuery` reject complete inputs

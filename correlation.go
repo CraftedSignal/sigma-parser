@@ -73,6 +73,20 @@ func extractFile(yamlContent string, budgets ...*parseBudget) *File {
 	}
 	for _, document := range documents {
 		b.step(1)
+		if isGlobalFilterDocument(document) {
+			b.globalFiltersSeen = true
+			if b.globalFilters == nil {
+				file.Errors = append(file.Errors, b.formatError("%s", globalFilterLegacyError))
+				continue
+			}
+			filter, errs := parseGlobalFilterV2(document, b)
+			file.Errors = append(file.Errors, errs...)
+			if filter != nil {
+				b.node(1)
+				b.globalFilters = append(b.globalFilters, filter)
+			}
+			continue
+		}
 		if hasCorrelations {
 			if identityErrors := invalidIdentityStrings(document, b); len(identityErrors) > 0 {
 				file.Errors = append(file.Errors, identityErrors...)
@@ -99,7 +113,7 @@ func extractFile(yamlContent string, budgets ...*parseBudget) *File {
 		}
 		nodes = append(nodes, &fileNode{rule: result})
 	}
-	if len(nodes) == 0 && len(file.Errors) == 0 {
+	if len(nodes) == 0 && len(file.Errors) == 0 && len(b.globalFilters) == 0 {
 		file.Errors = append(file.Errors, "sigma rule missing 'detection' block")
 	}
 	file.Errors = append(file.Errors, resolveReferences(nodes, b)...)

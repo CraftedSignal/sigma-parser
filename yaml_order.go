@@ -61,6 +61,8 @@ const (
 	correlationConditionScope
 	correlationAliasesScope
 	correlationAliasFieldsScope
+	globalFilterScope
+	globalFilterLogSourceScope
 )
 
 func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, error) {
@@ -107,6 +109,9 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 						if index, contributes := sourceIndexForKey(source, "correlation", b); contributes {
 							source[index].valueTagConflict = true
 						}
+						if index, contributes := sourceIndexForKey(source, "filter", b); contributes {
+							source[index].valueTagConflict = true
+						}
 					}
 					for _, entry := range source {
 						b.step(1)
@@ -148,7 +153,18 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 					childScope = detectionScope
 				case "correlation":
 					childScope = correlationScope
+				case "filter":
+					childScope = globalFilterScope
+				case "logsource":
+					childScope = globalFilterLogSourceScope
 				}
+			case globalFilterScope:
+				childScope = numericScope
+				if key == "condition" || key == "rules" {
+					childScope = ordinaryScope
+				}
+			case globalFilterLogSourceScope:
+				childScope = ordinaryScope
 			case detectionScope:
 				childScope = numericScope
 				if key == "condition" || key == "timeframe" {
@@ -308,10 +324,13 @@ func resolvedYAMLNode(node *yaml.Node) *yaml.Node {
 }
 
 func tracksKeyTagConflicts(scope yamlScope) bool {
-	return scope == correlationAliasesScope || scope == correlationAliasFieldsScope
+	return scope == correlationAliasesScope || scope == correlationAliasFieldsScope || scope == globalFilterScope || scope == globalFilterLogSourceScope
 }
 
 func retainSequenceTags(scope yamlScope, key string) bool {
+	if scope == globalFilterScope {
+		return key == "rules"
+	}
 	if scope == correlationConditionScope {
 		return key == "field"
 	}

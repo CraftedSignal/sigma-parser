@@ -1,0 +1,232 @@
+package sigma
+
+import (
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+// GlobalFilterV2 is an unapplied filter document. Rules are exact unresolved
+// references; AnyRule distinguishes the guide's scalar `rules: any` form.
+// Expression has the authored condition's polarity; no negation is implied.
+type GlobalFilterV2 struct {
+	Title, ID, Description, Date, Modified, Taxonomy string
+	LogSource                                        map[string]string
+	Rules                                            []string
+	AnyRule                                          bool
+	Condition                                        string
+	Selections                                       []GlobalFilterSelectionV2
+	Expression                                       *Expression
+}
+
+// GlobalFilterSelectionV2 retains a named selection independently of the
+// complete filter expression, including selections not referenced by it.
+type GlobalFilterSelectionV2 struct {
+	Name       string
+	Expression *Expression
+}
+
+func isGlobalFilterDocument(document orderedMap) bool {
+	_, ok := document.get("filter")
+	return ok
+}
+
+const globalFilterLegacyError = "global filter documents require the opt-in ExtractFileV2 API"
+
+func parseGlobalFilterV2(document orderedMap, b *parseBudget) (*GlobalFilterV2, []string) {
+	fail := func(message string) (*GlobalFilterV2, []string) {
+		return nil, []string{b.formatError("global filter: %s", message)}
+	}
+	b.node(1)
+	out := &GlobalFilterV2{}
+	for _, entry := range document {
+		b.step(1)
+		if entry.keyTag != "!!str" || entry.keyTagConflict {
+			return fail("metadata keys must be strings")
+		}
+		switch entry.key {
+		case "title", "id", "description", "date", "modified", "taxonomy":
+			text, ok := entry.value.(string)
+			date := entry.key == "date" || entry.key == "modified"
+			tagOK := entry.valueTag == "!!str" || date && entry.valueTag == "!!timestamp"
+			if !ok || !tagOK {
+				return fail("metadata values must be strings")
+			}
+			b.step(len(text) + 1)
+			b.output(len(text))
+			switch entry.key {
+			case "title":
+				if strings.TrimSpace(text) == "" || utf8.RuneCountInString(text) > 256 {
+					return fail("title must contain 1 to 256 characters")
+				}
+				out.Title = text
+			case "id":
+				out.ID = text
+			case "description":
+				if utf8.RuneCountInString(text) > 65535 {
+					return fail("description exceeds 65535 characters")
+				}
+				out.Description = text
+			case "taxonomy":
+				if utf8.RuneCountInString(text) > 256 {
+					return fail("taxonomy exceeds 256 characters")
+				}
+				out.Taxonomy = text
+			case "date", "modified":
+				if _, err := time.Parse("2006-01-02", text); err != nil {
+					return fail("date and modified must use YYYY-MM-DD")
+				}
+				if entry.key == "date" {
+					out.Date = text
+				} else {
+					out.Modified = text
+				}
+			}
+		case "logsource":
+			source, ok := entry.value.(orderedMap)
+			if !ok || entry.valueTag != "!!map" || entry.valueTagConflict {
+				return fail("logsource must be a mapping")
+			}
+			b.node(len(source))
+			out.LogSource = make(map[string]string, len(source))
+			for _, attribute := range source {
+				b.step(1)
+				value, ok := attribute.value.(string)
+				if attribute.keyTag != "!!str" || attribute.keyTagConflict || !ok || attribute.valueTag != "!!str" {
+					return fail("logsource attributes must have string keys and values")
+				}
+				b.output(len(attribute.key) + len(value))
+				out.LogSource[attribute.key] = value
+			}
+		case "filter":
+			if _, ok := entry.value.(orderedMap); !ok || entry.valueTag != "!!map" || entry.valueTagConflict {
+				return fail("filter must be a mapping")
+			}
+		default:
+			return fail("unsupported metadata field " + entry.key)
+		}
+	}
+	if out.Title == "" || out.LogSource == nil {
+		return fail("title and logsource are required")
+	}
+	bodyValue, _ := document.get("filter")
+	body := bodyValue.(orderedMap)
+	targets, ok := body.entry("rules")
+	if !ok || targets.keyTag != "!!str" || targets.keyTagConflict {
+		return fail("rules are required")
+	}
+	switch value := targets.value.(type) {
+	case string:
+		if value != "any" || targets.valueTag != "!!str" {
+			return fail("rules must be a nonempty string list or scalar any")
+		}
+		out.AnyRule = true
+	case []any:
+		if targets.valueTag != "!!seq" || len(value) == 0 {
+			return fail("rules must be a nonempty string list")
+		}
+		b.node(2 * len(value))
+		out.Rules = make([]string, 0, len(value))
+		seen := make(map[string]bool, len(value))
+		for i, raw := range value {
+			b.step(1)
+			name, ok := raw.(string)
+			if !ok || i >= len(targets.sequenceTags) || targets.sequenceTags[i] != "!!str" {
+				return fail("rule references must be strings")
+			}
+			b.step(len(name))
+			if strings.TrimSpace(name) == "" || seen[name] {
+				return fail("rule references must be nonempty and unique")
+			}
+			seen[name] = true
+			b.output(len(name))
+			out.Rules = append(out.Rules, name)
+		}
+	default:
+		return fail("rules must be a nonempty string list or scalar any")
+	}
+	condition, ok := body.entry("condition")
+	if !ok || condition.keyTag != "!!str" || condition.keyTagConflict || condition.valueTag != "!!str" {
+		return fail("condition must be a string")
+	}
+	out.Condition, ok = condition.value.(string)
+	if !ok {
+		return fail("condition must be a string")
+	}
+	b.output(len(out.Condition))
+	b.node(2 * len(body))
+	items := make(map[string]*detectionItem, len(body))
+	out.Selections = make([]GlobalFilterSelectionV2, 0, len(body))
+	for _, entry := range body {
+		b.step(1)
+		if entry.keyTag != "!!str" || entry.keyTagConflict {
+			return fail("filter keys must be strings")
+		}
+		if entry.key == "rules" || entry.key == "condition" {
+			continue
+		}
+		switch entry.value.(type) {
+		case orderedMap:
+			if entry.valueTag != "!!map" {
+				return fail("selection mappings must have a map tag")
+			}
+		case []any:
+			if entry.valueTag != "!!seq" {
+				return fail("selection lists must have a sequence tag")
+			}
+		default:
+			return fail("selections must be mappings or lists")
+		}
+		item, errs := resolveDetectionEntry(entry.key, entry.value, b)
+		if len(errs) > 0 {
+			return nil, errs
+		}
+		if item.expr == nil {
+			return fail("selection has no expression")
+		}
+		items[entry.key] = item
+		b.output(len(entry.key))
+		out.Selections = append(out.Selections, GlobalFilterSelectionV2{Name: entry.key, Expression: cloneExpression(item.expr, b)})
+	}
+	if len(items) == 0 {
+		return fail("at least one named selection is required")
+	}
+	ast, aggregation, errs := parseConditionExpr(out.Condition, b)
+	if aggregation != "" {
+		return fail("condition aggregations are unsupported")
+	}
+	if len(errs) > 0 {
+		return nil, errs
+	}
+	if ast == nil {
+		return fail("condition is empty")
+	}
+	if errs = conditionReferenceErrors(ast, items, b); len(errs) > 0 {
+		return nil, errs
+	}
+	out.Expression = buildExpression(ast, items, b)
+	if errs = validateExpression(out.Expression, b); len(errs) > 0 {
+		return nil, errs
+	}
+	if out.Expression == nil {
+		return fail("condition has no expression")
+	}
+	return out, nil
+}
+
+func (b *parseBudget) globalFilterOutput(filter *GlobalFilterV2) {
+	b.step(1)
+	b.node(1 + len(filter.LogSource) + len(filter.Selections))
+	b.output(len(filter.Title) + len(filter.ID) + len(filter.Description) + len(filter.Date) + len(filter.Modified) + len(filter.Taxonomy) + len(filter.Condition))
+	b.stringsOutput(filter.Rules)
+	for key, value := range filter.LogSource {
+		b.step(1)
+		b.output(len(key) + len(value))
+	}
+	for _, selection := range filter.Selections {
+		b.step(1)
+		b.output(len(selection.Name))
+		b.expressionOutput(selection.Expression)
+	}
+	b.expressionOutput(filter.Expression)
+}

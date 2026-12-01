@@ -2,9 +2,10 @@ package sigma
 
 import "context"
 
-// FileV2 is the opt-in file representation with lossless correlation metric
-// fields. Detection rules and diagnostics have the same meaning as in File.
+// FileV2 is the opt-in file representation with lossless correlation metrics
+// and separate, unapplied global filters.
 type FileV2 struct {
+	Filters      []*GlobalFilterV2 `json:",omitempty"`
 	Rules        []*ParseResult
 	Correlations []*CorrelationV2
 	Errors       []string
@@ -40,7 +41,7 @@ type CorrelationRuleV2 struct {
 	Absent      bool
 }
 
-// ExtractFileV2 opts in to preserving multi-field value_count metadata.
+// ExtractFileV2 preserves complete correlation metrics and unapplied filters.
 func ExtractFileV2(yamlContent string) *FileV2 {
 	return ExtractFileV2Context(context.Background(), yamlContent)
 }
@@ -48,16 +49,32 @@ func ExtractFileV2(yamlContent string) *FileV2 {
 // ExtractFileV2Context shares parsing and conversion limits and cancellation.
 func ExtractFileV2Context(ctx context.Context, yamlContent string) *FileV2 {
 	return guarded(ctx, yamlContent, func(b *parseBudget) *FileV2 {
-		b.metricFields = make(map[*Correlation][]string)
-		b.percentiles = make(map[*Correlation]string)
-		f := extractFile(yamlContent, b)
-		return fileToV2(f, b)
+		return extractFileV2(yamlContent, b)
 	}, func(message string) *FileV2 { return &FileV2{Errors: []string{message}} })
+}
+
+func extractFileV2(yamlContent string, b *parseBudget) *FileV2 {
+	b.node(1)
+	b.globalFilters = make([]*GlobalFilterV2, 0)
+	b.metricFields = make(map[*Correlation][]string)
+	b.percentiles = make(map[*Correlation]string)
+	return fileToV2(extractFile(yamlContent, b), b)
 }
 
 func fileToV2(f *File, b *parseBudget) *FileV2 {
 	b.node(1 + len(f.Correlations))
+	if b.globalFiltersSeen && len(f.Errors) > 0 {
+		return &FileV2{Errors: f.Errors}
+	}
+
 	out := &FileV2{Rules: f.Rules, Errors: f.Errors, Warnings: f.Warnings}
+	if len(b.globalFilters) > 0 {
+		b.node(len(b.globalFilters))
+		out.Filters = append([]*GlobalFilterV2(nil), b.globalFilters...)
+		for _, filter := range out.Filters {
+			b.globalFilterOutput(filter)
+		}
+	}
 	memo := make(map[*Correlation]*CorrelationV2)
 	var convert func(*Correlation) *CorrelationV2
 	convert = func(c *Correlation) *CorrelationV2 {

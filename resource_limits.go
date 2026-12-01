@@ -45,8 +45,10 @@ type parseBudget struct {
 	active                                  map[*yaml.Node]bool
 	// Non-nil only for the opt-in correlation API. Legacy results never
 	// contain a partial projection of a multi-field metric.
-	metricFields map[*Correlation][]string
-	percentiles  map[*Correlation]string
+	metricFields      map[*Correlation][]string
+	percentiles       map[*Correlation]string
+	globalFilters     []*GlobalFilterV2
+	globalFiltersSeen bool
 }
 
 func newParseBudget(ctx context.Context, limits parseLimits) *parseBudget {
