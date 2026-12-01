@@ -25,23 +25,23 @@ func TestGlobalFilterThemSemanticsAreExplicit(t *testing.T) {
 		{name: "context", run: func(s string) *FileV2 { return ExtractFileV2Context(context.Background(), s) }},
 	} {
 		t.Run(parse.name, func(t *testing.T) {
-			// Default behavior remains the formal Sigma rules semantics.
+			// Default behavior preserves the parser's legacy selector behavior.
 			file := parse.run(globalFilterPrivateThem)
 			if len(file.Errors) != 0 || len(file.Filters) != 1 {
 				t.Fatalf("default parse: errors=%v filters=%d", file.Errors, len(file.Filters))
 			}
 			filter := file.Filters[0]
-			if filter.ConditionMode != GlobalFilterConditionModeSigma || filter.Expression == nil {
+			if filter.ConditionMode != GlobalFilterConditionModeLegacy || filter.Expression == nil {
 				t.Fatalf("default mode/result: mode=%q expression=%+v", filter.ConditionMode, filter.Expression)
 			}
-			if !hasStringContaining(file.Warnings, "Sigma and pySigma") {
+			if !hasStringContaining(file.Warnings, "legacy and pySigma") {
 				t.Fatalf("default mode omitted dialect divergence warning: %v", file.Warnings)
 			}
 			if got := truthMatches(t, filter.Expression, map[string]string{"A": "YES", "B": "no"}); got {
-				t.Fatal("formal `1 of them` unexpectedly included the private selection")
+				t.Fatal("legacy `1 of them` unexpectedly included the private selection")
 			}
 			if got := truthMatches(t, filter.Expression, map[string]string{"A": "no", "B": "YES"}); !got {
-				t.Fatal("formal `1 of them` omitted the public selection")
+				t.Fatal("legacy `1 of them` omitted the public selection")
 			}
 
 			// The opt-in explicitly selects pySigma's filter-only expansion.
@@ -55,7 +55,7 @@ func TestGlobalFilterThemSemanticsAreExplicit(t *testing.T) {
 			if gotFilter.ConditionMode != GlobalFilterConditionModePySigma || gotFilter.Expression == nil {
 				t.Fatalf("pySigma mode/result: mode=%q expression=%+v", gotFilter.ConditionMode, gotFilter.Expression)
 			}
-			if !hasStringContaining(pySigma.Warnings, "Sigma and pySigma") {
+			if !hasStringContaining(pySigma.Warnings, "legacy and pySigma") {
 				t.Fatalf("pySigma mode omitted divergence warning: %v", pySigma.Warnings)
 			}
 			if got := truthMatches(t, gotFilter.Expression, map[string]string{"A": "YES", "B": "no"}); !got {
@@ -71,7 +71,7 @@ func TestGlobalFilterThemSemanticsAreExplicit(t *testing.T) {
 				t.Fatal(err)
 			}
 			if decoded.Filters[0].ConditionMode != GlobalFilterConditionModePySigma ||
-				!hasStringContaining(decoded.Warnings, "Sigma and pySigma") ||
+				!hasStringContaining(decoded.Warnings, "legacy and pySigma") ||
 				!truthMatches(t, decoded.Filters[0].Expression, map[string]string{"A": "YES", "B": "no"}) {
 				t.Fatalf("JSON lost selected semantics or diagnostic: %s", raw)
 			}
@@ -82,7 +82,7 @@ func TestGlobalFilterThemSemanticsAreExplicit(t *testing.T) {
 func TestGlobalFilterPySigmaAllOfThemIncludesPrivateAndPublic(t *testing.T) {
 	doc := strings.Replace(globalFilterPrivateThem, "condition: 1 of them", "condition: all of them", 1)
 	for name, file := range map[string]*FileV2{
-		"formal":  ExtractFileV2(doc),
+		"legacy":  ExtractFileV2(doc),
 		"pySigma": ExtractFileV2WithOptions(doc, FileV2Options{GlobalFilterConditionMode: GlobalFilterConditionModePySigma}),
 	} {
 		if len(file.Errors) != 0 || len(file.Filters) != 1 {
@@ -94,8 +94,8 @@ func TestGlobalFilterPySigmaAllOfThemIncludesPrivateAndPublic(t *testing.T) {
 		if !truthMatches(t, expression, both) {
 			t.Fatalf("%s all-of expression rejected matching selections", name)
 		}
-		if got := truthMatches(t, expression, publicOnly); got != (name == "formal") {
-			t.Fatalf("%s all-of private treatment=%t, want %t", name, got, name == "formal")
+		if got := truthMatches(t, expression, publicOnly); got != (name == "legacy") {
+			t.Fatalf("%s all-of private treatment=%t, want %t", name, got, name == "legacy")
 		}
 	}
 }
@@ -135,9 +135,9 @@ func TestGlobalFilterPySigmaThemPrivateOnlyAndNested(t *testing.T) {
 
 func TestGlobalFilterPySigmaThemWildcardAndRuleIsolation(t *testing.T) {
 	doc := strings.Replace(globalFilterPrivateThem, "condition: 1 of them", "condition: 1 of *", 1)
-	formal := ExtractFileV2(doc)
+	legacy := ExtractFileV2(doc)
 	pySigma := ExtractFileV2WithOptions(doc, FileV2Options{GlobalFilterConditionMode: GlobalFilterConditionModePySigma})
-	for name, file := range map[string]*FileV2{"formal": formal, "pySigma": pySigma} {
+	for name, file := range map[string]*FileV2{"legacy": legacy, "pySigma": pySigma} {
 		if len(file.Errors) != 0 || len(file.Filters) != 1 {
 			t.Fatalf("%s wildcard control: errors=%v filters=%d", name, file.Errors, len(file.Filters))
 		}
@@ -146,19 +146,19 @@ func TestGlobalFilterPySigmaThemWildcardAndRuleIsolation(t *testing.T) {
 			t.Fatalf("%s `*` private selection match=%t, want %t", name, gotPrivate, name == "pySigma")
 		}
 	}
-	if !hasStringContaining(formal.Warnings, "Sigma and pySigma") || !hasStringContaining(pySigma.Warnings, "Sigma and pySigma") {
-		t.Fatalf("wildcard divergence warning missing: formal=%v pySigma=%v", formal.Warnings, pySigma.Warnings)
+	if !hasStringContaining(legacy.Warnings, "legacy and pySigma") || !hasStringContaining(pySigma.Warnings, "legacy and pySigma") {
+		t.Fatalf("wildcard divergence warning missing: legacy=%v pySigma=%v", legacy.Warnings, pySigma.Warnings)
 	}
 
 	underscore := strings.Replace(globalFilterPrivateThem, "condition: 1 of them", "condition: 1 of _*", 1)
 	for name, file := range map[string]*FileV2{
-		"formal":  ExtractFileV2(underscore),
+		"legacy":  ExtractFileV2(underscore),
 		"pySigma": ExtractFileV2WithOptions(underscore, FileV2Options{GlobalFilterConditionMode: GlobalFilterConditionModePySigma}),
 	} {
 		if len(file.Errors) != 0 || len(file.Filters) != 1 || !truthMatches(t, file.Filters[0].Expression, map[string]string{"A": "YES", "B": "no"}) {
 			t.Fatalf("%s explicit underscore wildcard control: %+v", name, file)
 		}
-		if hasStringContaining(file.Warnings, "Sigma and pySigma") {
+		if hasStringContaining(file.Warnings, "legacy and pySigma") {
 			t.Fatalf("%s warned despite identical underscore wildcard behavior: %v", name, file.Warnings)
 		}
 	}
@@ -183,6 +183,33 @@ detection:
 		if truthMatches(t, file.Rules[0].Expression, map[string]string{"A": "YES", "B": "no"}) {
 			t.Fatalf("%s applied filter-only pySigma semantics to an ordinary rule", name)
 		}
+	}
+}
+
+func TestGlobalFilterLegacyModePreservesExplicitPrivatePattern(t *testing.T) {
+	doc := strings.Replace(globalFilterPrivateThem, "condition: 1 of them", "condition: 1 of _private", 1)
+	legacy := ExtractFileV2(doc)
+	pySigma := ExtractFileV2WithOptions(doc, FileV2Options{GlobalFilterConditionMode: GlobalFilterConditionModePySigma})
+	for name, file := range map[string]*FileV2{"legacy": legacy, "pySigma": pySigma} {
+		if len(file.Errors) != 0 || len(file.Filters) != 1 || file.Filters[0].Expression == nil {
+			t.Fatalf("%s explicit-private pattern: %+v", name, file)
+		}
+		if !truthMatches(t, file.Filters[0].Expression, map[string]string{"A": "YES"}) {
+			t.Fatalf("%s lost the explicit private selector", name)
+		}
+		if hasStringContaining(file.Warnings, "legacy and pySigma") {
+			t.Fatalf("%s warned despite identical explicit-private pattern behavior: %v", name, file.Warnings)
+		}
+	}
+	if got := string(legacy.Filters[0].ConditionMode); got != "legacy" {
+		t.Fatalf("default mode = %q, want parser legacy mode", got)
+	}
+	raw, err := json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"ConditionMode":"legacy"`) {
+		t.Fatalf("serialized default mode is not explicitly legacy: %s", raw)
 	}
 }
 

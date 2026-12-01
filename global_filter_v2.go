@@ -234,7 +234,7 @@ func parseGlobalFilterV2(document orderedMap, b *parseBudget) (*GlobalFilterV2, 
 		return fail("condition has no expression")
 	}
 	if conditionHasPrivateSelectorDifference(ast, items, b) {
-		warning := fmt.Sprintf("global filter %q: condition quantifiers can resolve underscore-prefixed selections differently in Sigma and pySigma; Expression uses %s semantics", out.Title, out.ConditionMode)
+		warning := fmt.Sprintf("global filter %q: condition quantifiers can resolve underscore-prefixed selections differently in legacy and pySigma modes; Expression uses %s mode", out.Title, out.ConditionMode)
 		b.step(1)
 		b.node(1)
 		b.output(len(warning))

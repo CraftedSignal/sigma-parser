@@ -13,14 +13,15 @@ type FileV2 struct {
 }
 
 // GlobalFilterConditionMode selects how underscore-prefixed filter selections
-// participate in global-filter quantifiers. The zero value uses formal Sigma
-// rules semantics.
+// participate in global-filter quantifiers. The zero value preserves this
+// parser's existing selector behavior.
 type GlobalFilterConditionMode string
 
 const (
-	// GlobalFilterConditionModeSigma applies the formal Sigma rules condition
-	// semantics, including underscore-prefixed selector exclusion.
-	GlobalFilterConditionModeSigma GlobalFilterConditionMode = "sigma"
+	// GlobalFilterConditionModeLegacy preserves the selector behavior that
+	// predates this option: broad quantifiers omit private names, while an
+	// explicit pattern starting with _ can select them.
+	GlobalFilterConditionModeLegacy GlobalFilterConditionMode = "legacy"
 	// GlobalFilterConditionModePySigma applies pySigma filter-name namespace
 	// matching, which may include underscore-prefixed selections in quantifiers.
 	GlobalFilterConditionModePySigma GlobalFilterConditionMode = "pysigma"
@@ -62,19 +63,19 @@ type CorrelationRuleV2 struct {
 }
 
 // ExtractFileV2 preserves complete correlation metrics and unapplied filters.
-// Global-filter conditions use the formal Sigma rules semantics.
+// Global-filter conditions use this parser's legacy selector behavior.
 func ExtractFileV2(yamlContent string) *FileV2 {
 	return ExtractFileV2Context(context.Background(), yamlContent)
 }
 
 // ExtractFileV2Context shares parsing and conversion limits and cancellation.
-// Global-filter conditions use the formal Sigma rules semantics.
+// Global-filter conditions use this parser's legacy selector behavior.
 func ExtractFileV2Context(ctx context.Context, yamlContent string) *FileV2 {
 	return ExtractFileV2ContextWithOptions(ctx, yamlContent, FileV2Options{})
 }
 
 // ExtractFileV2WithOptions parses a file using explicit V2 compatibility
-// options. The zero-value options preserve the formal Sigma condition mode.
+// options. The zero-value options preserve the parser's legacy selector mode.
 func ExtractFileV2WithOptions(yamlContent string, options FileV2Options) *FileV2 {
 	return ExtractFileV2ContextWithOptions(context.Background(), yamlContent, options)
 }
@@ -95,9 +96,9 @@ func extractFileV2WithOptions(yamlContent string, b *parseBudget, options FileV2
 	b.input(yamlContent)
 	mode := options.GlobalFilterConditionMode
 	if mode == "" {
-		mode = GlobalFilterConditionModeSigma
+		mode = GlobalFilterConditionModeLegacy
 	}
-	if mode != GlobalFilterConditionModeSigma && mode != GlobalFilterConditionModePySigma {
+	if mode != GlobalFilterConditionModeLegacy && mode != GlobalFilterConditionModePySigma {
 		return &FileV2{Errors: []string{b.formatError("unsupported global-filter condition mode %q", mode)}}
 	}
 	b.node(1)

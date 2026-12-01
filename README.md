@@ -120,7 +120,7 @@ authored; the parser does not fully validate duration syntax.
 | Wildcards (*, ?) and \ escapes | Supported; values reach Condition as literals or, for inner wildcards, regexes |
 | All modifiers, v2.1.0 | Supported, with pySigma's chaining rules |
 | Condition expressions | Supported |
-| Quantifiers (1 of, any of, all of) | Supported; `*` anywhere in patterns, `_` identifiers excluded |
+| Quantifiers (1 of, any of, all of) | Supported; `them` excludes `_` identifiers; explicit patterns beginning with `_` can select them in this parser |
 | Threshold quantifiers (N of) | Extension; `N of selection` on one named selection counts its values |
 | Aggregation (count/sum/min/max/avg) | Supported |
 | Near aggregation | Supported; `ExtractFile` reads it as a temporal correlation |
@@ -347,22 +347,29 @@ preserve numbers, Boolean/null tests, wildcards, field references and expansion
 requirements. Inclusion and exclusion follow the authored condition's polarity;
 the parser adds no extra `not`.
 
-`Expression` defaults to formal Sigma condition semantics: underscore-prefixed
-selection IDs are excluded from quantifiers unless the selector itself starts
-with `_`. The pySigma filter guide/runtime has a different rule after it
-namespaces filter selections: `them` and wildcard selectors can include those
-private IDs. The existing `ExtractFileV2` APIs keep the formal behavior. To opt
-into the pySigma-specific selector behavior, use `ExtractFileV2WithOptions` or
-`ExtractFileV2ContextWithOptions` with
-`FileV2Options{GlobalFilterConditionMode: GlobalFilterConditionModePySigma}`.
+The zero-value global-filter mode, serialized as `legacy`, preserves this
+parser's existing selector behavior. It excludes underscore-prefixed
+selections from `them` and from patterns that do not begin with `_`, while an
+explicit underscore-prefixed pattern can select those names. Sigma v2.1's
+[condition specification](https://sigmahq.io/sigma-specification/specification/sigma-rules-specification.html)
+explicitly excludes underscore-prefixed identifiers from `them`; its wording
+does not clearly settle whether an explicit wildcard pattern beginning with
+`_` may select them. Accordingly, `legacy` describes the parser's behavior and
+does not claim complete Sigma-spec interpretation for that pattern case.
+
+The [pySigma filter guide](https://sigmahq-pysigma.readthedocs.io/en/stable/guides/filters.html)
+and runtime include underscore-prefixed filter
+selections in `them` and wildcard quantifiers. To opt into that filter-specific
+behavior, use `ExtractFileV2WithOptions` or `ExtractFileV2ContextWithOptions`
+with `FileV2Options{GlobalFilterConditionMode: GlobalFilterConditionModePySigma}`.
 The selected mode is serialized as `GlobalFilterV2.ConditionMode` and controls
 that filter's `Expression` only; it does not change ordinary detection rules or
-apply the filter. With either mode, `FileV2.Warnings` reports a filter condition
-whose wildcard/`them` quantifier can reach underscore-prefixed selections, so
-consumers can see the potential dialect difference. The default
-formal mode continues to reject a private-only `them` selector as unresolved;
-the explicit pySigma mode resolves it. This option models only this selector
-compatibility difference, not pySigma's filter application or backend behavior.
+apply the filter. When a quantifier can reach private selections differently,
+`FileV2.Warnings` identifies the difference between `legacy` and `pySigma`
+modes and states which mode produced `Expression`. The legacy mode continues
+to reject a private-only `them` selector as unresolved; the explicit pySigma
+mode resolves it. This option models only selector resolution, not pySigma's
+filter application or backend behavior.
 
 The supported metadata is `title`, optional `id`, `name`, `author`, `description`, `date`,
 `modified`, and `taxonomy`, plus mandatory string-valued `logsource` attributes
