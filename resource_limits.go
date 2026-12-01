@@ -107,6 +107,15 @@ func (b *parseBudget) enter() func() {
 func (b *parseBudget) copyCondition(c Condition) {
 	b.step(len(c.NumberText) + len(c.BoolValue))
 	b.condition(1)
+	if c.Expansion != nil {
+		b.node(1 + len(c.Expansion.Modifiers))
+		b.step(len(c.Expansion.Source) + 1)
+		b.output(len(c.Expansion.Source))
+		for _, modifier := range c.Expansion.Modifiers {
+			b.step(len(modifier) + 1)
+			b.output(len(modifier))
+		}
+	}
 	if c.BinaryValue != nil {
 		b.node(1)
 		b.step(len(c.BinaryValue.Base64) + len(c.BinaryValue.Transforms))

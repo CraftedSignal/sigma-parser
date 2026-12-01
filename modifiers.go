@@ -88,6 +88,7 @@ type fieldSpec struct {
 	allOf     bool
 	negated   bool
 	expand    bool
+	modifiers []string // Authored modifier order, retained for expansion.
 }
 
 // parseFieldSpec interprets "Field|mod1|mod2" with the modifier rules of the
@@ -195,6 +196,9 @@ func parseFieldSpec(fieldWithMods string, budgets ...*parseBudget) (fieldSpec, [
 		}
 	}
 	if spec.expand {
+		b.node(len(parts) - 1)
+		b.output(len(fieldWithMods))
+		spec.modifiers = append([]string(nil), parts[1:]...)
 		for _, step := range spec.steps {
 			if valueTransforms[step] {
 				fail("expand cannot be combined with value-transform modifiers")
@@ -383,6 +387,14 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 	text := formatScalar(value)
 	b.step(len(text))
 	b.output(len(text))
+	if spec.expand {
+		b.node(1 + len(spec.modifiers))
+		b.output(len(text))
+		for _, modifier := range spec.modifiers {
+			b.output(len(modifier))
+		}
+		base.Expansion = &ExpansionOperand{Source: text, Modifiers: append([]string(nil), spec.modifiers...)}
+	}
 	b.node(strings.Count(text, "*") + strings.Count(text, "?") + 1)
 	switch spec.kind {
 	case kindRegex:
@@ -640,7 +652,7 @@ func orExpression(leaves []Condition, budgets ...*parseBudget) *Expression {
 // alternativeKey identifies conditions whose values can share one condition;
 // comparisons, existence checks and field references stay separate.
 func alternativeKey(c Condition) (conditionIdentity, bool) {
-	if c.WildcardValue != nil || c.BinaryValue != nil || c.NumberText != "" || c.BoolValue != "" || comparisonOperators[c.Operator] || c.Operator == "exists" || c.ValueReference != "" {
+	if c.Expansion != nil || c.WildcardValue != nil || c.BinaryValue != nil || c.NumberText != "" || c.BoolValue != "" || comparisonOperators[c.Operator] || c.Operator == "exists" || c.ValueReference != "" {
 		return conditionIdentity{}, false
 	}
 	return metadataIdentity(c), true

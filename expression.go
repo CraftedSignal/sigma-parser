@@ -112,6 +112,7 @@ func cloneExpression(expression *Expression, budgets ...*parseBudget) *Expressio
 		condition := *expression.Condition
 		condition.BinaryValue = cloneBinaryOperand(condition.BinaryValue)
 		condition.WildcardValue = cloneWildcardOperand(condition.WildcardValue)
+		condition.Expansion = cloneExpansionOperand(condition.Expansion)
 		condition.Alternatives = append([]string(nil), condition.Alternatives...)
 		clone.Condition = &condition
 	}

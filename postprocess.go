@@ -213,6 +213,8 @@ type conditionIdentity struct {
 	WildcardIdentity                                                                   string
 	HasWildcard                                                                        bool
 	HasBinary                                                                          bool
+	ExpansionIdentity                                                                  string
+	HasExpansion                                                                       bool
 	PipeStage                                                                          int
 }
 
@@ -295,6 +297,10 @@ type conditionKey struct {
 func conditionDedupKey(cond Condition, budgets ...*parseBudget) conditionKey {
 	b := budgetFrom(budgets)
 	metadata := metadataIdentity(cond)
+	if cond.Expansion != nil {
+		metadata.HasExpansion = true
+		metadata.ExpansionIdentity = expansionIdentity(cond.Expansion, b)
+	}
 	if cond.WildcardValue != nil {
 		metadata.HasWildcard = true
 		metadata.WildcardIdentity = wildcardIdentity(cond.WildcardValue, b)
