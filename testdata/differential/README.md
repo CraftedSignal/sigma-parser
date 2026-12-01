@@ -24,14 +24,16 @@ case family compares resulting `SigmaCasedString` markers with public Go
 `CaseSensitive` flags, including both orders of encodings, actual and no-op
 windash, position modifiers, expand, fieldref, and mixed/restoring chains.
 
-`TestPySigmaConditionStructuralDifferential` eagerly parses 27 curated condition
+`TestPySigmaConditionStructuralDifferential` eagerly parses 37 curated condition
 cases and compares normalized boolean trees, including map AND, list OR,
 precedence, negation, selector expansion, private-identifier exclusion, condition
 lists, and invalid syntax/undefined selectors. Three cases explicitly require
 Go's documented numeric-quantifier extension to be accepted while pySigma rejects
 it. Normalization flattens associative groups and sorts commutative children;
 it preserves NOT scope and rejects semantic flags outside literal equality and
-keyword matching. Pinned `google-re2` supplies pySigma's default selector engine.
+keyword matching. Ten cases also compare whole-detection keyword shape with
+pySigma field-less detection items, including modifier-only maps, mixed maps/lists,
+and private selection names. Pinned `google-re2` supplies pySigma's default selector engine.
 
 ## One-time local setup
 

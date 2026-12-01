@@ -3,9 +3,9 @@ package sigma
 // detectionItem holds the resolved match logic of a named search identifier.
 type detectionItem struct {
 	name       string
-	expr       *Expression // lossless match logic
-	conditions []Condition // flat view of expr for legacy consumers
-	isKeyword  bool
+	expr       *Expression   // lossless match logic
+	conditions []Condition   // flat view of expr for legacy consumers
+	isKeyword  bool          // every successfully resolved predicate is unfielded
 	units      []*Expression // per-value logic of single-field or keyword-list items, for "N of" thresholds
 }
 
@@ -47,6 +47,17 @@ func resolveDetectionEntry(name string, raw any, budgets ...*parseBudget) (*dete
 		item.expr, item.units, errs = fieldExpression("", raw, b)
 	}
 	item.conditions = flattenExpression(item.expr, false, b)
+	// Keyword status describes the resolved predicate, including modifier-only
+	// mappings such as Sigma's '|all' keyword-AND example and lists of them.
+	// A named-field member makes the entire selection mixed rather than keyword.
+	item.isKeyword = len(errs) == 0 && len(item.conditions) > 0
+	for _, condition := range item.conditions {
+		b.step(1)
+		if condition.Field != "" {
+			item.isKeyword = false
+			break
+		}
+	}
 	return item, errs
 }
 

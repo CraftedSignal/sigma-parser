@@ -221,6 +221,12 @@ bytes. Modifiers still apply in order: `utf16le|windash` can expand a dash that
 appears in the transformed bytes, matching pySigma. Encoded keyword modifiers
 are unsupported; this byte representation applies to named fields.
 
+`SemanticDetection.Keyword` is true when every successfully resolved predicate
+searches the full event rather than a named field. This includes ordinary keyword
+lists, modifier-only keyword mappings such as `'|all'`, and lists of keyword-only
+maps. A selection containing any named-field predicate is mixed and has `Keyword`
+false. This classification does not change its resolved Boolean expression.
+
 `ParseResult.Expression` and `SemanticQuery.Expression` carry the resolved
 Boolean groups, including OR between maps in a list and whole-group NOT.
 `Conditions` and `SemanticDetection.Conditions` are legacy flat projections;

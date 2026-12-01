@@ -51,6 +51,16 @@ def structural_tree(node):
     return op + "(" + ",".join(sorted(children)) + ")"
 
 
+def keyword_only(detection):
+    """Use pySigma's field-less item contract across nested detection groups."""
+    from sigma.rule.detection import SigmaDetection, SigmaDetectionItem
+    if type(detection) is SigmaDetectionItem:
+        return detection.is_keyword()
+    if type(detection) is SigmaDetection:
+        return bool(detection.detection_items) and all(keyword_only(item) for item in detection.detection_items)
+    raise ValueError(f"unsupported keyword-shape oracle node {type(detection)}")
+
+
 def main():
     if sys.version_info < (3, 11):
         raise ValueError("pySigma reference requires Python 3.11 or newer")
@@ -99,7 +109,13 @@ def main():
                           for condition in rule.detection.parsed_condition]
                 # A condition list produces independent queries linked by OR.
                 trees = [structural_tree(ConditionOR(parsed))]
-                results.append({"name": case["name"], "accepted": True, "trees": trees})
+                result = {"name": case["name"], "accepted": True, "trees": trees}
+                if case.get("keyword_shapes"):
+                    if len(collection.rules) != 1:
+                        raise ValueError("keyword-shape cases require one detection rule")
+                    result["keywords"] = {name: keyword_only(detection) for name, detection
+                                          in collection.rules[0].detection.detections.items()}
+                results.append(result)
             except SigmaError:
                 results.append({"name": case["name"], "accepted": False, "trees": []})
             continue

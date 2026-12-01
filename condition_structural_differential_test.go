@@ -17,7 +17,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// This matrix intentionally uses literal strings, not modifiers: it independently
+// This matrix uses literal strings and list-linking modifiers, without value
+// transformations. It independently
 // checks grouping, map/list linking, selector expansion, and eager rejection.
 func TestPySigmaConditionStructuralDifferential(t *testing.T) {
 	python, pset := os.LookupEnv("SIGMA_PYSIGMA_PYTHON")
@@ -29,17 +30,18 @@ func TestPySigmaConditionStructuralDifferential(t *testing.T) {
 		t.Fatal("explicit differential opt-in requires both oracle variables")
 	}
 	type fixture struct {
-		Name       string           `json:"name"`
-		Documents  []map[string]any `json:"documents"`
-		Structural bool             `json:"structural"`
-		Invalid    bool             `json:"-"`
-		Extension  bool             `json:"-"`
+		Name          string           `json:"name"`
+		Documents     []map[string]any `json:"documents"`
+		Structural    bool             `json:"structural"`
+		Invalid       bool             `json:"-"`
+		Extension     bool             `json:"-"`
+		KeywordShapes bool             `json:"keyword_shapes,omitempty"`
 	}
 	var cases []fixture
 	add := func(name string, condition any, invalid, extension bool) {
 		cases = append(cases, fixture{name, []map[string]any{{"title": "structural", "logsource": map[string]any{"category": "test"}, "detection": map[string]any{
 			"a": map[string]any{"A": "alpha", "B": "beta"}, "b": map[string]any{"C": []string{"gamma", "delta"}}, "c": []string{"one", "two"}, "_private": map[string]any{"Hidden": "secret"}, "condition": condition,
-		}}}, true, invalid, extension})
+		}}}, true, invalid, extension, false})
 	}
 	for _, condition := range []string{"a", "b", "c", "a or b and c", "(a or b) and c", "a and not b", "not (a or b)", "1 of them", "all of them", "1 of *", "all of *", "1 of a*", "all of a*", "a or a", "not not a"} {
 		add(condition, condition, false, false)
@@ -52,6 +54,20 @@ func TestPySigmaConditionStructuralDifferential(t *testing.T) {
 	}
 	for _, condition := range []string{"2 of *", "2 of b", "2 of c"} {
 		add("extension/"+condition, condition, false, true)
+	}
+	for _, shape := range []struct {
+		name      string
+		selection any
+	}{
+		{"list", []string{"alpha", "beta"}},
+		{"all", map[string]any{"|all": []string{"alpha", "beta"}}},
+		{"keyword maps", []any{map[string]any{"|all": []string{"alpha", "beta"}}, map[string]any{"|all": []string{"gamma", "delta"}}}},
+		{"mixed map", map[string]any{"|all": []string{"alpha", "beta"}, "F": "gamma"}},
+		{"mixed list", []any{map[string]any{"|all": []string{"alpha", "beta"}}, map[string]any{"F": "gamma"}}},
+	} {
+		for _, name := range []string{"s", "_private"} {
+			cases = append(cases, fixture{Name: "keyword shape/" + shape.name + "/" + name, Structural: true, KeywordShapes: true, Documents: []map[string]any{{"title": "keyword shape", "logsource": map[string]any{"category": "test"}, "detection": map[string]any{name: shape.selection, "condition": name}}}})
+		}
 	}
 	input, err := json.Marshal(cases)
 	if err != nil {
@@ -69,9 +85,10 @@ func TestPySigmaConditionStructuralDifferential(t *testing.T) {
 		t.Fatalf("structural oracle: %v\n%s", err, stderr.String())
 	}
 	type output struct {
-		Name     string   `json:"name"`
-		Accepted bool     `json:"accepted"`
-		Trees    []string `json:"trees"`
+		Name     string          `json:"name"`
+		Accepted bool            `json:"accepted"`
+		Trees    []string        `json:"trees"`
+		Keywords map[string]bool `json:"keywords,omitempty"`
 	}
 	var expected []output
 	decoder := json.NewDecoder(bytes.NewReader(stdout.Bytes()))
@@ -112,6 +129,19 @@ func TestPySigmaConditionStructuralDifferential(t *testing.T) {
 			}
 			if !accepted {
 				return
+			}
+			if tc.KeywordShapes {
+				semantic := AnalyzeQuery(string(doc))
+				if len(semantic.Errors) > 0 {
+					t.Fatal(semantic.Errors)
+				}
+				keywords := make(map[string]bool)
+				for _, detection := range semantic.Detections {
+					keywords[detection.Name] = detection.Keyword
+				}
+				if !reflect.DeepEqual(keywords, want.Keywords) {
+					t.Fatalf("Go keyword shapes=%v, pySigma=%v", keywords, want.Keywords)
+				}
 			}
 			if err := validateStructuralVocabulary(got.Expression); err != nil {
 				t.Fatal(err)
