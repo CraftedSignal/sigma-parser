@@ -125,7 +125,11 @@ func (b *parseBudget) copyCondition(c Condition) {
 		}
 	}
 	if c.BinaryValue != nil {
-		b.node(1)
+		b.node(1 + len(c.BinaryValue.Tokens))
+		for _, token := range c.BinaryValue.Tokens {
+			b.step(len(token.Kind) + len(token.Base64) + 1)
+			b.output(len(token.Kind) + len(token.Base64))
+		}
 		b.step(len(c.BinaryValue.Base64) + len(c.BinaryValue.Transforms))
 		b.output(len(c.BinaryValue.Base64) + len(c.BinaryValue.Operator) + len(c.BinaryValue.Transforms))
 	}

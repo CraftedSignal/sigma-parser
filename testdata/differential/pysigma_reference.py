@@ -1,5 +1,6 @@
 """Bounded JSON bridge to an explicitly supplied, pinned local pySigma checkout."""
 import importlib.metadata
+import base64
 import json
 from pathlib import Path
 import subprocess
@@ -55,6 +56,21 @@ def main():
     results = []
     for case in cases:
         collection = SigmaCollection.from_dicts(case["documents"])
+        if case.get("binary"):
+            from sigma.types import SpecialChars
+            rule = collection.rules[0]
+            item = rule.detection.detections["sel"].detection_items[0]
+            tokens = []
+            for part in item.value[0].s:
+                if isinstance(part, str):
+                    data = part.encode("utf-8")
+                    if part.startswith("\ufeff") and "utf16" in case["mods"].split("|"):
+                        data = b"\xff\xfe" + data[3:]
+                    tokens.append({"kind": "literal", "base64": base64.b64encode(data).decode()})
+                else:
+                    tokens.append({"kind": "star" if part == SpecialChars.WILDCARD_MULTI else "any"})
+            results.append({"name": case["name"], "tokens": tokens})
+            continue
         output = list(collection.get_output_rules())
         results.append({
             "name": case["name"],

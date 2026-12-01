@@ -173,8 +173,8 @@ func isWindashChar(r rune) bool {
 	return false
 }
 
-// Encoding transformations apply to literal text only; Sigma does not allow
-// them on strings with wildcards.
+// UTF-16 transformations encode literal fragments while preserving wildcards.
+// Base64 transformations reject wildcard-bearing values.
 
 func encodeUTF16LE(value string) string {
 	var b strings.Builder
