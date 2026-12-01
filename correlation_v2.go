@@ -12,6 +12,27 @@ type FileV2 struct {
 	Warnings     []string
 }
 
+// GlobalFilterConditionMode selects how underscore-prefixed filter selections
+// participate in global-filter quantifiers. The zero value preserves this
+// parser's existing selector behavior.
+type GlobalFilterConditionMode string
+
+const (
+	// GlobalFilterConditionModeLegacy preserves the selector behavior that
+	// predates this option: broad quantifiers omit private names, while an
+	// explicit pattern starting with _ can select them.
+	GlobalFilterConditionModeLegacy GlobalFilterConditionMode = "legacy"
+	// GlobalFilterConditionModePySigma applies pySigma filter-name namespace
+	// matching, which may include underscore-prefixed selections in quantifiers.
+	GlobalFilterConditionModePySigma GlobalFilterConditionMode = "pysigma"
+)
+
+// FileV2Options contains opt-in compatibility policies for global filters.
+// These options never change ordinary detection-rule semantics.
+type FileV2Options struct {
+	GlobalFilterConditionMode GlobalFilterConditionMode
+}
+
 // CorrelationV2 preserves a metric's complete field list. MetricFields is nil
 // when no metric field is specified, and otherwise holds every field in authored
 // order. It is not a set of alternative correlation conditions.
@@ -42,20 +63,47 @@ type CorrelationRuleV2 struct {
 }
 
 // ExtractFileV2 preserves complete correlation metrics and unapplied filters.
+// Global-filter conditions use this parser's legacy selector behavior.
 func ExtractFileV2(yamlContent string) *FileV2 {
 	return ExtractFileV2Context(context.Background(), yamlContent)
 }
 
 // ExtractFileV2Context shares parsing and conversion limits and cancellation.
+// Global-filter conditions use this parser's legacy selector behavior.
 func ExtractFileV2Context(ctx context.Context, yamlContent string) *FileV2 {
+	return ExtractFileV2ContextWithOptions(ctx, yamlContent, FileV2Options{})
+}
+
+// ExtractFileV2WithOptions parses a file using explicit V2 compatibility
+// options. The zero-value options preserve the parser's legacy selector mode.
+func ExtractFileV2WithOptions(yamlContent string, options FileV2Options) *FileV2 {
+	return ExtractFileV2ContextWithOptions(context.Background(), yamlContent, options)
+}
+
+// ExtractFileV2ContextWithOptions shares parsing, conversion limits and
+// cancellation while applying explicit V2 compatibility options.
+func ExtractFileV2ContextWithOptions(ctx context.Context, yamlContent string, options FileV2Options) *FileV2 {
 	return guarded(ctx, yamlContent, func(b *parseBudget) *FileV2 {
-		return extractFileV2(yamlContent, b)
+		return extractFileV2WithOptions(yamlContent, b, options)
 	}, func(message string) *FileV2 { return &FileV2{Errors: []string{message}} })
 }
 
 func extractFileV2(yamlContent string, b *parseBudget) *FileV2 {
+	return extractFileV2WithOptions(yamlContent, b, FileV2Options{})
+}
+
+func extractFileV2WithOptions(yamlContent string, b *parseBudget, options FileV2Options) *FileV2 {
+	b.input(yamlContent)
+	mode := options.GlobalFilterConditionMode
+	if mode == "" {
+		mode = GlobalFilterConditionModeLegacy
+	}
+	if mode != GlobalFilterConditionModeLegacy && mode != GlobalFilterConditionModePySigma {
+		return &FileV2{Errors: []string{b.formatError("unsupported global-filter condition mode %q", mode)}}
+	}
 	b.node(1)
 	b.globalFilters = make([]*GlobalFilterV2, 0)
+	b.globalFilterConditionMode = mode
 	b.metricFields = make(map[*Correlation][]string)
 	b.percentiles = make(map[*Correlation]string)
 	return fileToV2(extractFile(yamlContent, b), b)
@@ -68,6 +116,10 @@ func fileToV2(f *File, b *parseBudget) *FileV2 {
 	}
 
 	out := &FileV2{Rules: f.Rules, Errors: f.Errors, Warnings: f.Warnings}
+	if len(b.globalFilterWarnings) > 0 {
+		b.stringsOutput(b.globalFilterWarnings)
+		out.Warnings = append(out.Warnings, b.globalFilterWarnings...)
+	}
 	if len(b.globalFilters) > 0 {
 		b.node(len(b.globalFilters))
 		out.Filters = append([]*GlobalFilterV2(nil), b.globalFilters...)

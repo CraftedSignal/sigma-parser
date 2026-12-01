@@ -407,6 +407,13 @@ func negateConditions(conditions []Condition) {
 // and identifiers starting with `_` are excluded unless the pattern itself
 // starts with `_`.
 func matchDetectionItems(pattern string, items map[string]*detectionItem, budgets ...*parseBudget) []string {
+	return matchDetectionItemsWithPrivate(pattern, items, false, budgets...)
+}
+
+// matchDetectionItemsWithPrivate is the filter-only policy hook for pySigma's
+// namespaced filter selections. Ordinary Sigma conditions always use the
+// underscore exclusion in matchDetectionItems above.
+func matchDetectionItemsWithPrivate(pattern string, items map[string]*detectionItem, includePrivate bool, budgets ...*parseBudget) []string {
 	b := budgetFrom(budgets)
 	b.step(b.product(len(pattern)+1, len(items)+1, b.limits.work-b.work, "work"))
 	b.node(strings.Count(pattern, "*") + len(items) + 1)
@@ -414,7 +421,7 @@ func matchDetectionItems(pattern string, items map[string]*detectionItem, budget
 	var names []string
 	for name := range items {
 		b.step(b.product(len(pattern)+1, len(name)+1, b.limits.work-b.work, "work"))
-		if strings.HasPrefix(name, "_") && !strings.HasPrefix(pattern, "_") {
+		if !includePrivate && strings.HasPrefix(name, "_") && !strings.HasPrefix(pattern, "_") {
 			continue
 		}
 		if selectorMatches(pattern, name) {
@@ -461,6 +468,10 @@ func selectorMatches(pattern, name string) bool {
 // that match no search identifier. Sigma rejects such rules; dropping the
 // reference would silently change what the rule matches.
 func conditionReferenceErrors(node condNode, items map[string]*detectionItem, budgets ...*parseBudget) []string {
+	return conditionReferenceErrorsWithPrivate(node, items, false, budgets...)
+}
+
+func conditionReferenceErrorsWithPrivate(node condNode, items map[string]*detectionItem, includePrivate bool, budgets ...*parseBudget) []string {
 	b := budgetFrom(budgets)
 	b.step(1)
 	defer b.enter()()
@@ -470,24 +481,24 @@ func conditionReferenceErrors(node condNode, items map[string]*detectionItem, bu
 			return []string{b.formatError("condition references undefined search identifier %q", n.name)}
 		}
 	case condNodeQuantifier:
-		if len(matchDetectionItems(n.pattern, items, b)) == 0 {
+		if len(matchDetectionItemsWithPrivate(n.pattern, items, includePrivate, b)) == 0 {
 			return []string{b.formatError("condition selector %q of %q matches no search identifier", n.quantifier, n.pattern)}
 		}
 	case condNodeNot:
-		return conditionReferenceErrors(n.child, items, b)
+		return conditionReferenceErrorsWithPrivate(n.child, items, includePrivate, b)
 	case condNodeAnd:
-		return childReferenceErrors(n.children, items, b)
+		return childReferenceErrorsWithPrivate(n.children, items, includePrivate, b)
 	case condNodeOr:
-		return childReferenceErrors(n.children, items, b)
+		return childReferenceErrorsWithPrivate(n.children, items, includePrivate, b)
 	}
 	return nil
 }
 
-func childReferenceErrors(children []condNode, items map[string]*detectionItem, budgets ...*parseBudget) []string {
+func childReferenceErrorsWithPrivate(children []condNode, items map[string]*detectionItem, includePrivate bool, budgets ...*parseBudget) []string {
 	b := budgetFrom(budgets)
 	var errs []string
 	for _, child := range children {
-		errs = append(errs, conditionReferenceErrors(child, items, b)...)
+		errs = append(errs, conditionReferenceErrorsWithPrivate(child, items, includePrivate, b)...)
 	}
 	return errs
 }

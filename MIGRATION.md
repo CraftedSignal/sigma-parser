@@ -1,3 +1,21 @@
+# Global-filter condition modes
+
+`ExtractFileV2` and `ExtractFileV2Context` preserve this parser's existing
+global-filter selector behavior, now named `GlobalFilterConditionModeLegacy`
+and serialized as `legacy`. It excludes private identifiers from `them` and
+from patterns that do not start with `_`, while explicit underscore-prefixed
+patterns can select them; Sigma v2.1 clearly excludes private identifiers from
+`them` but does not clearly settle that explicit-pattern case. New options-based
+V2 APIs allow callers to select `GlobalFilterConditionModePySigma` for
+pySigma's filter-selector behavior, which includes private identifiers in
+`them` and wildcard quantifiers. `GlobalFilterV2.ConditionMode` identifies the
+parser mode used to produce `Expression`; divergent matches add a
+`FileV2.Warnings` diagnostic naming `legacy` and `pySigma`. A private-only
+`them` filter still fails under the default legacy mode and resolves only when
+the pySigma mode is explicitly chosen. Ordinary detection rules are unaffected.
+Adding `ConditionMode` to the exported `GlobalFilterV2` struct changes unkeyed
+Go composite literals; use keyed literals.
+
 # Explicit percentile metadata
 
 `FileV2` correlations can carry an authoritative `percentile` JSON field

@@ -6,6 +6,10 @@ import (
 )
 
 func buildExpression(node condNode, items map[string]*detectionItem, budgets ...*parseBudget) *Expression {
+	return buildExpressionWithPrivate(node, items, false, budgets...)
+}
+
+func buildExpressionWithPrivate(node condNode, items map[string]*detectionItem, includePrivate bool, budgets ...*parseBudget) *Expression {
 	b := budgetFrom(budgets)
 	b.step(1)
 	b.node(1)
@@ -18,17 +22,17 @@ func buildExpression(node condNode, items map[string]*detectionItem, budgets ...
 		}
 		return cloneExpression(item.expr, b)
 	case condNodeAnd:
-		return expressionGroup(ExpressionAnd, typedNode.children, items, b)
+		return expressionGroupWithPrivate(ExpressionAnd, typedNode.children, items, includePrivate, b)
 	case condNodeOr:
-		return expressionGroup(ExpressionOr, typedNode.children, items, b)
+		return expressionGroupWithPrivate(ExpressionOr, typedNode.children, items, includePrivate, b)
 	case condNodeNot:
-		child := buildExpression(typedNode.child, items, b)
+		child := buildExpressionWithPrivate(typedNode.child, items, includePrivate, b)
 		if child == nil {
 			return nil
 		}
 		return &Expression{Kind: ExpressionNot, Children: []*Expression{child}}
 	case condNodeQuantifier:
-		names := matchDetectionItems(typedNode.pattern, items, b)
+		names := matchDetectionItemsWithPrivate(typedNode.pattern, items, includePrivate, b)
 		b.node(len(names))
 		children := make([]*Expression, 0, len(names))
 		for _, name := range names {
@@ -81,12 +85,12 @@ func validateExpression(expression *Expression, budgets ...*parseBudget) []strin
 	return errors
 }
 
-func expressionGroup(kind ExpressionKind, nodes []condNode, items map[string]*detectionItem, budgets ...*parseBudget) *Expression {
+func expressionGroupWithPrivate(kind ExpressionKind, nodes []condNode, items map[string]*detectionItem, includePrivate bool, budgets ...*parseBudget) *Expression {
 	b := budgetFrom(budgets)
 	b.node(len(nodes))
 	children := make([]*Expression, 0, len(nodes))
 	for _, node := range nodes {
-		child := buildExpression(node, items, b)
+		child := buildExpressionWithPrivate(node, items, includePrivate, b)
 		if child != nil {
 			children = append(children, child)
 		}
