@@ -1,5 +1,12 @@
 # Modifier and null preservation
 
+Legacy flat `Conditions` now retain authored field-name case when grouping or
+deduplicating. Conditions on `User` and `user` no longer merge, even if their
+values match. Consumers that previously relied on case-folded names should
+apply target-specific field mapping themselves. Value case behavior is
+unchanged. Mixed-connector duplicate removal can additionally produce a flat
+projection warning; use `Expression` for complete Boolean semantics.
+
 `contains|fieldref`, `startswith|fieldref`, and `endswith|fieldref` now report
 errors, including when other modifiers intervene. These previously produced a
 field reference even though the position modifier introduced wildcards. Use

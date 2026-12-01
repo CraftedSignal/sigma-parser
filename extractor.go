@@ -115,7 +115,9 @@ func extractConditionsFromRules(rules []*sigmaRule, budgets ...*parseBudget) *Pa
 	result.Expression = compactExpression(ExpressionOr, children)
 	var projectionWarning bool
 	result.Conditions, projectionWarning = groupORConditionsForExpression(result.Conditions, result.Expression, b)
-	result.Conditions = deduplicateConditions(result.Conditions, b)
+	var dedupWarning bool
+	result.Conditions, dedupWarning = deduplicateConditionsWithWarning(result.Conditions, b)
+	projectionWarning = projectionWarning || dedupWarning
 	if projectionWarning {
 		appendFlatProjectionWarning(result, b)
 	}
@@ -195,7 +197,9 @@ func extractRule(rule *sigmaRule, budgets ...*parseBudget) *ParseResult {
 	aggregationConditions := conditions[detectionConditionCount:]
 	detectionConditions, projectionWarning = groupORConditionsForExpression(detectionConditions, result.Expression, b)
 	conditions = append(detectionConditions, aggregationConditions...)
-	conditions = deduplicateConditions(conditions, b)
+	var dedupWarning bool
+	conditions, dedupWarning = deduplicateConditionsWithWarning(conditions, b)
+	projectionWarning = projectionWarning || dedupWarning
 
 	result.Conditions = conditions
 	if projectionWarning {

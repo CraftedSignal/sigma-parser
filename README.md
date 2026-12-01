@@ -183,6 +183,12 @@ or threshold semantics cannot be represented by the flat conditions without
 changing their meaning, `ParseResult.Warnings` and `SemanticQuery.Warnings`
 report that loss.
 
+Flat condition grouping and deduplication preserve the exact authored field
+name, including case. This can produce more conditions than earlier versions
+for names such as `User` and `user`. It does not change value case matching;
+downstream field mapping remains the consumer's responsibility. The projection
+also warns when deduplication across mixed AND/OR connectors may lose grouping.
+
 Generated wildcard regex projections and all-star fielded string matches carry authoritative `Condition.WildcardValue`
 (`wildcard_value` in JSON). Its ordered `tokens` describe a whole-value Sigma
 string match: `kind: literal` matches `value` exactly without escape processing,
@@ -373,6 +379,15 @@ The bundled SigmaHQ rules exercise real detection documents, while focused
 regression tests cover YAML scalar and list values, field modifiers, Boolean
 and quantifier conditions, correlations, and aggregation. The rule corpus
 completes without panics.
+
+## Release batching
+
+To merge without releasing immediately, include `[defer release]` in the head
+commit message pushed to `main` (for a squash merge, in its subject or body).
+Validation jobs still run; only semantic release is skipped. The marker is
+case-insensitive and applies to that push's head commit. A later unmarked push
+runs semantic release over conventional commits since the last tag, including
+deferred changes. It does not cancel release jobs from earlier pushes.
 
 ## Contributing
 
