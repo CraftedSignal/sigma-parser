@@ -329,9 +329,14 @@ correlations, including in filter-only or interleaved files. `DetectionRules()`
 does not include them. They are **not applied**: detection/correlation graphs,
 conditions and outputs are unchanged.
 
-Each `GlobalFilterV2` retains ordered, exact unresolved `Rules` references, or
-`AnyRule=true` for the guide's scalar `rules: any`. A list containing the literal
-name `any` remains a list. Referenced rules need not be present. No rule-name/ID
+Each `GlobalFilterV2` retains ordered, exact unresolved `Rules` references.
+`RulesScalar` is non-nil only for an authored scalar and preserves its decoded
+text/casing; a scalar reference also appears as a singleton in `Rules`.
+An authored empty list remains a non-nil empty `Rules` slice, including through
+JSON. `AnyRule` summarizes pySigma applicability for a case-insensitive scalar
+`any` or an empty list; it does not apply the filter. A list containing the
+literal name `any` remains a reference list (`AnyRule=false`). Referenced rules
+need not be present. No rule-name/ID
 resolution, logsource matching, taxonomy conversion or implicit negation is
 performed. Consumers must implement those separate conversion policies.
 
@@ -342,7 +347,7 @@ preserve numbers, Boolean/null tests, wildcards, field references and expansion
 requirements. Inclusion and exclusion follow the authored condition's polarity;
 the parser adds no extra `not`.
 
-The supported metadata is `title`, optional `id`, `description`, `date`,
+The supported metadata is `title`, optional `id`, `name`, `author`, `description`, `date`,
 `modified`, and `taxonomy`, plus mandatory string-valued `logsource` attributes
 (including `definition` or custom names). IDs are preserved strings; UUID v4 is
 recommended by the specification, not required here. Dates use `YYYY-MM-DD`.
@@ -359,8 +364,13 @@ and [JSON schema](https://github.com/SigmaHQ/sigma-specification/blob/main/json-
 define the nonempty unique string target list and mapping/list selections.
 The [SigmaHQ guide](https://sigmahq.io/docs/meta/filters) additionally documents
 scalar `rules: any`, arbitrary selection names and authored inclusion/exclusion.
-The parser supports both documented forms without inventing logsource matching
-or evaluation semantics. YAML merge/alias handling, duplicate-key diagnostics,
+The [pySigma filter guide](https://sigmahq-pysigma.readthedocs.io/en/stable/guides/filters.html)
+additionally accepts a single string reference, treats an empty target list like
+`any`, and permits common string `name`/`author` metadata. The parser preserves
+these variants distinctly rather than restricting them to the formal schema
+or silently applying pySigma matching/evaluation policies. Scalar `any` is
+recognized [case-insensitively](https://sigmahq-pysigma.readthedocs.io/en/stable/_modules/sigma/filters.html#SigmaGlobalFilter.from_dict)
+while its authored casing remains in `RulesScalar`. YAML merge/alias handling, duplicate-key diagnostics,
 shared cancellation and cumulative work/condition/output limits apply to filters;
 named and resolved trees are charged separately per published occurrence.
 

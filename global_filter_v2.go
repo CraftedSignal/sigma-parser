@@ -7,10 +7,14 @@ import (
 )
 
 // GlobalFilterV2 is an unapplied filter document. Rules are exact unresolved
-// references; AnyRule distinguishes the guide's scalar `rules: any` form.
+// references; RulesScalar preserves authored scalar targets. AnyRule summarizes
+// pySigma applicability for scalar any (case-insensitive) and empty lists;
+// this representation never applies a filter.
 // Expression has the authored condition's polarity; no negation is implied.
 type GlobalFilterV2 struct {
 	Title, ID, Description, Date, Modified, Taxonomy string
+	Name, Author                                     string  `json:",omitempty"`
+	RulesScalar                                      *string `json:",omitempty"`
 	LogSource                                        map[string]string
 	Rules                                            []string
 	AnyRule                                          bool
@@ -45,7 +49,7 @@ func parseGlobalFilterV2(document orderedMap, b *parseBudget) (*GlobalFilterV2, 
 			return fail("metadata keys must be strings")
 		}
 		switch entry.key {
-		case "title", "id", "description", "date", "modified", "taxonomy":
+		case "title", "id", "name", "author", "description", "date", "modified", "taxonomy":
 			text, ok := entry.value.(string)
 			date := entry.key == "date" || entry.key == "modified"
 			tagOK := entry.valueTag == "!!str" || date && entry.valueTag == "!!timestamp"
@@ -62,6 +66,10 @@ func parseGlobalFilterV2(document orderedMap, b *parseBudget) (*GlobalFilterV2, 
 				out.Title = text
 			case "id":
 				out.ID = text
+			case "name":
+				out.Name = text
+			case "author":
+				out.Author = text
 			case "description":
 				if utf8.RuneCountInString(text) > 65535 {
 					return fail("description exceeds 65535 characters")
@@ -117,16 +125,26 @@ func parseGlobalFilterV2(document orderedMap, b *parseBudget) (*GlobalFilterV2, 
 	}
 	switch value := targets.value.(type) {
 	case string:
-		if value != "any" || targets.valueTag != "!!str" {
-			return fail("rules must be a nonempty string list or scalar any")
+		if targets.valueTag != "!!str" || strings.TrimSpace(value) == "" {
+			return fail("rules must be a nonempty string reference or a string list")
 		}
-		out.AnyRule = true
+		b.step(len(value) + 1)
+		b.node(1)
+		b.output(len(value))
+		out.RulesScalar = &value
+		out.AnyRule = strings.EqualFold(value, "any")
+		if !out.AnyRule {
+			b.node(1)
+			b.output(len(value))
+			out.Rules = []string{value}
+		}
 	case []any:
-		if targets.valueTag != "!!seq" || len(value) == 0 {
-			return fail("rules must be a nonempty string list")
+		if targets.valueTag != "!!seq" || targets.valueTagConflict {
+			return fail("rules must be a string list")
 		}
 		b.node(2 * len(value))
 		out.Rules = make([]string, 0, len(value))
+		out.AnyRule = len(value) == 0
 		seen := make(map[string]bool, len(value))
 		for i, raw := range value {
 			b.step(1)
@@ -143,7 +161,7 @@ func parseGlobalFilterV2(document orderedMap, b *parseBudget) (*GlobalFilterV2, 
 			out.Rules = append(out.Rules, name)
 		}
 	default:
-		return fail("rules must be a nonempty string list or scalar any")
+		return fail("rules must be a nonempty string reference or a string list")
 	}
 	condition, ok := body.entry("condition")
 	if !ok || condition.keyTag != "!!str" || condition.keyTagConflict || condition.valueTag != "!!str" {
@@ -217,7 +235,11 @@ func parseGlobalFilterV2(document orderedMap, b *parseBudget) (*GlobalFilterV2, 
 func (b *parseBudget) globalFilterOutput(filter *GlobalFilterV2) {
 	b.step(1)
 	b.node(1 + len(filter.LogSource) + len(filter.Selections))
-	b.output(len(filter.Title) + len(filter.ID) + len(filter.Description) + len(filter.Date) + len(filter.Modified) + len(filter.Taxonomy) + len(filter.Condition))
+	b.output(len(filter.Name) + len(filter.Author) + len(filter.Title) + len(filter.ID) + len(filter.Description) + len(filter.Date) + len(filter.Modified) + len(filter.Taxonomy) + len(filter.Condition))
+	if filter.RulesScalar != nil {
+		b.node(1)
+		b.output(len(*filter.RulesScalar))
+	}
 	b.stringsOutput(filter.Rules)
 	for key, value := range filter.LogSource {
 		b.step(1)
