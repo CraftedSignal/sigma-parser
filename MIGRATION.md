@@ -1,3 +1,15 @@
+# Global-filter condition modes
+
+`ExtractFileV2` and `ExtractFileV2Context` continue to resolve global-filter
+conditions using formal Sigma rules semantics. New options-based V2 APIs allow
+callers to select `GlobalFilterConditionModePySigma` for pySigma's filter
+selector behavior. `GlobalFilterV2.ConditionMode` identifies which semantics
+produced `Expression`, and divergent underscore-prefixed selector matches add a
+`FileV2.Warnings` diagnostic. A private-only `them` filter still fails under
+the default mode and resolves only when the pySigma mode is explicitly chosen.
+Ordinary detection rules are unaffected. Adding `ConditionMode` to the exported
+`GlobalFilterV2` struct changes unkeyed Go composite literals; use keyed literals.
+
 # Explicit percentile metadata
 
 `FileV2` correlations can carry an authoritative `percentile` JSON field

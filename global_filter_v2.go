@@ -1,6 +1,7 @@
 package sigma
 
 import (
+	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -11,6 +12,7 @@ import (
 // pySigma applicability for scalar any (case-insensitive) and empty lists;
 // this representation never applies a filter.
 // Expression has the authored condition's polarity; no negation is implied.
+// ConditionMode records the filter-selector policy used to resolve Expression.
 type GlobalFilterV2 struct {
 	Title, ID, Description, Date, Modified, Taxonomy string
 	Name, Author                                     string  `json:",omitempty"`
@@ -19,6 +21,7 @@ type GlobalFilterV2 struct {
 	Rules                                            []string
 	AnyRule                                          bool
 	Condition                                        string
+	ConditionMode                                    GlobalFilterConditionMode
 	Selections                                       []GlobalFilterSelectionV2
 	Expression                                       *Expression
 }
@@ -42,7 +45,7 @@ func parseGlobalFilterV2(document orderedMap, b *parseBudget) (*GlobalFilterV2, 
 		return nil, []string{b.formatError("global filter: %s", message)}
 	}
 	b.node(1)
-	out := &GlobalFilterV2{}
+	out := &GlobalFilterV2{ConditionMode: b.globalFilterConditionMode}
 	for _, entry := range document {
 		b.step(1)
 		if entry.keyTag != "!!str" || entry.keyTagConflict {
@@ -219,23 +222,80 @@ func parseGlobalFilterV2(document orderedMap, b *parseBudget) (*GlobalFilterV2, 
 	if ast == nil {
 		return fail("condition is empty")
 	}
-	if errs = conditionReferenceErrors(ast, items, b); len(errs) > 0 {
+	includePrivate := out.ConditionMode == GlobalFilterConditionModePySigma
+	if errs = conditionReferenceErrorsWithPrivate(ast, items, includePrivate, b); len(errs) > 0 {
 		return nil, errs
 	}
-	out.Expression = buildExpression(ast, items, b)
+	out.Expression = buildExpressionWithPrivate(ast, items, includePrivate, b)
 	if errs = validateExpression(out.Expression, b); len(errs) > 0 {
 		return nil, errs
 	}
 	if out.Expression == nil {
 		return fail("condition has no expression")
 	}
+	if conditionHasPrivateSelectorDifference(ast, items, b) {
+		warning := fmt.Sprintf("global filter %q: condition quantifiers can resolve underscore-prefixed selections differently in Sigma and pySigma; Expression uses %s semantics", out.Title, out.ConditionMode)
+		b.step(1)
+		b.node(1)
+		b.output(len(warning))
+		b.globalFilterWarnings = append(b.globalFilterWarnings, warning)
+	}
 	return out, nil
+}
+
+func conditionHasPrivateSelectorDifference(node condNode, items map[string]*detectionItem, budgets ...*parseBudget) bool {
+	b := budgetFrom(budgets)
+	hasPrivate := false
+	for name := range items {
+		b.step(len(name) + 1)
+		if strings.HasPrefix(name, "_") {
+			hasPrivate = true
+		}
+	}
+	if !hasPrivate {
+		return false
+	}
+	return conditionHasPrivateSelectorDifferenceNode(node, items, b)
+}
+
+func conditionHasPrivateSelectorDifferenceNode(node condNode, items map[string]*detectionItem, budgets ...*parseBudget) bool {
+	b := budgetFrom(budgets)
+	b.step(1)
+	defer b.enter()()
+	switch n := node.(type) {
+	case condNodeQuantifier:
+		found := false
+		for name := range items {
+			b.step(b.product(len(n.pattern)+1, len(name)+1, b.limits.work-b.work, "work"))
+			if strings.HasPrefix(name, "_") && !strings.HasPrefix(n.pattern, "_") && selectorMatches(n.pattern, name) {
+				found = true
+			}
+		}
+		return found
+	case condNodeAnd:
+		return childHasPrivateSelectorDifference(n.children, items, b)
+	case condNodeOr:
+		return childHasPrivateSelectorDifference(n.children, items, b)
+	case condNodeNot:
+		return conditionHasPrivateSelectorDifferenceNode(n.child, items, b)
+	}
+	return false
+}
+
+func childHasPrivateSelectorDifference(children []condNode, items map[string]*detectionItem, budgets ...*parseBudget) bool {
+	b := budgetFrom(budgets)
+	for _, child := range children {
+		if conditionHasPrivateSelectorDifferenceNode(child, items, b) {
+			return true
+		}
+	}
+	return false
 }
 
 func (b *parseBudget) globalFilterOutput(filter *GlobalFilterV2) {
 	b.step(1)
 	b.node(1 + len(filter.LogSource) + len(filter.Selections))
-	b.output(len(filter.Name) + len(filter.Author) + len(filter.Title) + len(filter.ID) + len(filter.Description) + len(filter.Date) + len(filter.Modified) + len(filter.Taxonomy) + len(filter.Condition))
+	b.output(len(filter.Name) + len(filter.Author) + len(filter.Title) + len(filter.ID) + len(filter.Description) + len(filter.Date) + len(filter.Modified) + len(filter.Taxonomy) + len(filter.Condition) + len(filter.ConditionMode))
 	if filter.RulesScalar != nil {
 		b.node(1)
 		b.output(len(*filter.RulesScalar))

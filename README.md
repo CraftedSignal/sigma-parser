@@ -347,6 +347,23 @@ preserve numbers, Boolean/null tests, wildcards, field references and expansion
 requirements. Inclusion and exclusion follow the authored condition's polarity;
 the parser adds no extra `not`.
 
+`Expression` defaults to formal Sigma condition semantics: underscore-prefixed
+selection IDs are excluded from quantifiers unless the selector itself starts
+with `_`. The pySigma filter guide/runtime has a different rule after it
+namespaces filter selections: `them` and wildcard selectors can include those
+private IDs. The existing `ExtractFileV2` APIs keep the formal behavior. To opt
+into the pySigma-specific selector behavior, use `ExtractFileV2WithOptions` or
+`ExtractFileV2ContextWithOptions` with
+`FileV2Options{GlobalFilterConditionMode: GlobalFilterConditionModePySigma}`.
+The selected mode is serialized as `GlobalFilterV2.ConditionMode` and controls
+that filter's `Expression` only; it does not change ordinary detection rules or
+apply the filter. With either mode, `FileV2.Warnings` reports a filter condition
+whose wildcard/`them` quantifier can reach underscore-prefixed selections, so
+consumers can see the potential dialect difference. The default
+formal mode continues to reject a private-only `them` selector as unresolved;
+the explicit pySigma mode resolves it. This option models only this selector
+compatibility difference, not pySigma's filter application or backend behavior.
+
 The supported metadata is `title`, optional `id`, `name`, `author`, `description`, `date`,
 `modified`, and `taxonomy`, plus mandatory string-valued `logsource` attributes
 (including `definition` or custom names). IDs are preserved strings; UUID v4 is
