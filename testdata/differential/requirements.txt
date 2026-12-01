@@ -1,4 +1,4 @@
-# Runtime dependencies for the pinned pySigma source checkout; local opt-in only.
+# Runtime dependencies for the pinned pySigma source checkout in CI and locally.
 certifi==2026.11.20
 charset-normalizer==3.5.3
 idna==3.20
