@@ -187,13 +187,32 @@ UTF-16 transformations retain an authoritative `Condition.BinaryValue` byte oper
 This preserves already-accepted terminal charset transformations structurally;
 it does not guarantee backend support or Sigma validity. The SigmaHQ modifier
 guide advises against ending modifier chains with charset encoders.
-Its `base64` data is lossless through JSON, including empty byte strings, and its
-`operator` is one of `=`, `contains`, `startswith`, or `endswith` on the decoded
+For operands without `tokens`, its `base64` data is lossless through JSON,
+including empty byte strings, and its `operator` is one of `=`, `contains`, `startswith`, or `endswith` on the decoded
 bytes. `transforms` records canonical string modifiers in authored order. When
 this operand is present, consumers must use it instead of legacy `Value`,
 `Operator`, and regex flags; `Negated` and `CaseSensitive` still apply. Legacy
 fields remain available, but raw UTF-16 bytes in legacy strings can be replaced
 by JSON encoding and must not be used as the authoritative match operand.
+
+
+When a charset encoder encounters wildcards (including position modifiers applied
+before encoding), `BinaryValue.operator` is `tokens`, `base64` is empty, and
+`tokens` is the authoritative whole-value sequence. Each `BinaryToken` has a
+`kind` of `literal`, `star`, or `any`; literal fragments carry lossless `base64`
+bytes. Charset encoders transform literal fragments only and retain wildcard
+order; `utf16` prepends one BOM before the entire sequence, including a leading
+wildcard. Wildcards remain abstract Sigma operators: their matching unit and
+encoding interpretation are the downstream backend's responsibility.
+Consumers must support `tokens` or reject this unknown operator. Older clients
+that fail to validate operators cannot safely consume these newly accepted
+operands. Previously accepted operands retain their existing fields and JSON
+shape, including positional modifiers applied after charset encoding.
+Base64 and Base64offset still reject wildcard-bearing inputs; Unicode
+re-encoding rejects invalid UTF-8 intermediate fragments explicitly.
+UTF-16 encoding also supports non-ASCII text. The pinned pySigma oracle rejects
+some such values because its intermediate representation requires valid UTF-8,
+so the differential wildcard cases cover the shared ASCII domain.
 
 Binary leaves remain separate from plain string leaves and OR alternatives.
 Later Base64 transformations return ordinary text operands; Unicode re-encoding

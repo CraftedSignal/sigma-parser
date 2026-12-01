@@ -209,7 +209,7 @@ var comparisonOperators = map[string]bool{">": true, ">=": true, "<": true, "<="
 type conditionIdentity struct {
 	Field, Operator, ValueReference, DatePart, SourceField, NumberText, BoolValue      string
 	Negated, CaseSensitive, Multiline, DotAll, RequiresExpansion, IsComputed, NullTest bool
-	BinaryData, BinaryOperator, BinaryTransforms                                       string
+	BinaryData, BinaryOperator, BinaryTransforms, BinaryTokens                         string
 	WildcardIdentity                                                                   string
 	HasWildcard                                                                        bool
 	HasBinary                                                                          bool
@@ -225,6 +225,7 @@ func metadataIdentity(c Condition) conditionIdentity {
 		RequiresExpansion: c.RequiresExpansion, IsComputed: c.IsComputed, NullTest: c.NullTest, PipeStage: c.PipeStage}
 	if c.BinaryValue != nil {
 		identity.HasBinary = true
+		identity.BinaryTokens = binaryTokenIdentity(c.BinaryValue.Tokens)
 		identity.BinaryData, identity.BinaryOperator, identity.BinaryTransforms = c.BinaryValue.Base64, c.BinaryValue.Operator, c.BinaryValue.Transforms
 	}
 	return identity
@@ -296,6 +297,12 @@ type conditionKey struct {
 // Length-prefixed alternatives preserve embedded separators, including NUL.
 func conditionDedupKey(cond Condition, budgets ...*parseBudget) conditionKey {
 	b := budgetFrom(budgets)
+	if cond.BinaryValue != nil {
+		for _, token := range cond.BinaryValue.Tokens {
+			b.step(len(token.Kind) + len(token.Base64) + 1)
+			b.output(len(token.Kind) + len(token.Base64) + 48)
+		}
+	}
 	metadata := metadataIdentity(cond)
 	if cond.Expansion != nil {
 		metadata.HasExpansion = true

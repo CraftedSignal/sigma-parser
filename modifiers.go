@@ -456,7 +456,13 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 		variants = []sigmaString{parseSigmaString(text)}
 	}
 	binary := false
+	binaryPattern := false
 	for _, step := range spec.steps {
+		if step == "utf16le" || step == "utf16be" || step == "utf16" {
+			for _, variant := range variants {
+				binaryPattern = binaryPattern || variant.hasWildcards()
+			}
+		}
 		next, err := applyStringStep(step, variants, b)
 		if err != "" {
 			return nil, []string{b.formatError("field %q: %s", spec.field, err)}
@@ -487,7 +493,7 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 		}
 		leaf := base
 		if binary {
-			leaf.BinaryValue = binaryOperand(variant, positionOperator(spec.openStart, spec.openEnd), spec.steps, b)
+			leaf.BinaryValue = binaryOperand(variant, positionOperator(spec.openStart, spec.openEnd), spec.steps, binaryPattern, b)
 		}
 		leaf.Operator, leaf.Value = stringMatch(variant)
 		if spec.field == "" && leaf.Operator == "exists" {
@@ -543,7 +549,7 @@ func applyStringStep(step string, variants []sigmaString, budgets ...*parseBudge
 			out = append(out, windash(variant, b)...)
 			continue
 		}
-		if variant.hasWildcards() {
+		if variant.hasWildcards() && (step == "base64" || step == "base64offset") {
 			return nil, step + " encoding is not allowed on values with wildcards"
 		}
 		length := 0
@@ -561,16 +567,29 @@ func applyStringStep(step string, variants []sigmaString, budgets ...*parseBudge
 		}
 		b.output(b.product(length+4, factor, b.limits.outputBytes-b.outputBytes, "output bytes"))
 		literal := variant.literal()
-		if (step == "utf16le" || step == "utf16be" || step == "utf16") && !utf8.ValidString(literal) {
-			return nil, step + " requires valid UTF-8 text before Unicode re-encoding"
+		if step == "utf16le" || step == "utf16be" || step == "utf16" {
+			encoded := make(sigmaString, 0, len(variant)+1)
+			if step == "utf16" {
+				encoded = append(encoded, stringPart{text: "\xff\xfe"})
+			}
+			for _, part := range variant {
+				b.step(1)
+				if part.wildcard == 0 {
+					if !utf8.ValidString(part.text) {
+						return nil, step + " requires valid UTF-8 text before Unicode re-encoding"
+					}
+					if step == "utf16be" {
+						part.text = encodeUTF16BE(part.text)
+					} else {
+						part.text = encodeUTF16LE(part.text)
+					}
+				}
+				encoded = append(encoded, part)
+			}
+			out = append(out, encoded)
+			continue
 		}
 		switch step {
-		case "utf16le":
-			out = append(out, literalString(encodeUTF16LE(literal)))
-		case "utf16be":
-			out = append(out, literalString(encodeUTF16BE(literal)))
-		case "utf16":
-			out = append(out, literalString("\xff\xfe"+encodeUTF16LE(literal)))
 		case "base64":
 			out = append(out, literalString(base64.StdEncoding.EncodeToString([]byte(literal))))
 		case "base64offset":
