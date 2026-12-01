@@ -289,6 +289,9 @@ func evaluateAST(node condNode, items map[string]*detectionItem, negated bool, b
 		b.copyConditions(item.conditions)
 		conds := make([]Condition, len(item.conditions))
 		copy(conds, item.conditions)
+		for i := range conds {
+			conds[i].Expansion = cloneExpansionOperand(conds[i].Expansion)
+		}
 		if negated {
 			negateConditions(conds)
 		}
@@ -356,6 +359,9 @@ func evaluateQuantifier(q condNodeQuantifier, items map[string]*detectionItem, n
 		b.copyConditions(item.conditions)
 		conds := make([]Condition, len(item.conditions))
 		copy(conds, item.conditions)
+		for i := range conds {
+			conds[i].Expansion = cloneExpansionOperand(conds[i].Expansion)
+		}
 
 		if negated {
 			negateConditions(conds)

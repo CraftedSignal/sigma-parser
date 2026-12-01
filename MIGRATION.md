@@ -1,5 +1,15 @@
 # Modifier and null preservation
 
+Conditions using `expand` now include `expansion.source` and ordered
+`expansion.modifiers`, preserving the YAML-decoded scalar before Sigma escape
+processing. Use these fields for placeholder processing: legacy `Value` and
+`WildcardValue` can collapse different authored escapes. Expansion values no
+longer fold into legacy flat `Alternatives`; consumers relying on that grouping
+should use the separate conditions or `Expression`. `RequiresExpansion` and
+legacy match fields remain available. The parser does not resolve placeholders;
+Sigma's specification and current pySigma documentation describe different
+percent-escape handling, so select a processing policy explicitly.
+
 Legacy flat `Conditions` now retain authored field-name case when grouping or
 deduplicating. Conditions on `User` and `user` no longer merge, even if their
 values match. Consumers that previously relied on case-folded names should

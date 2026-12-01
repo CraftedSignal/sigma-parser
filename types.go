@@ -29,6 +29,16 @@ type Condition struct {
 	WildcardValue *WildcardOperand `json:"wildcard_value,omitempty"` // Authoritative string tokens; overrides legacy Operator and Value
 
 	BinaryValue *BinaryOperand `json:"binary_value,omitempty"` // Authoritative byte match for terminal UTF-16 transformations
+
+	Expansion *ExpansionOperand `json:"expansion,omitempty"` // Authored input and ordered modifiers for placeholder processing
+}
+
+// ExpansionOperand preserves the decoded YAML scalar before Sigma escaping or
+// modifiers are applied. Modifiers retains their authored order and spelling.
+// Process this operand before using the legacy match projection.
+type ExpansionOperand struct {
+	Source    string   `json:"source"`
+	Modifiers []string `json:"modifiers"`
 }
 
 // ParseResult holds the complete extraction result from a Sigma rule.

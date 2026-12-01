@@ -270,6 +270,23 @@ with `contains`, `startswith`, or `endswith`. Single numeric comparisons with
 `fieldref` in either order remain supported as a parser extension.
 Placeholder expansion applies to strings and regular expressions: `expand|fieldref`
 is accepted, while `fieldref|expand` diagnoses an incompatible converted type.
+Each condition with `RequiresExpansion` also carries `Expansion.Source`, the
+YAML-decoded scalar before Sigma string escaping and modifiers, and
+`Expansion.Modifiers`, the authored modifier names in order. Use these fields
+to perform placeholder processing before relying on `Value`, `ValueReference`,
+or `WildcardValue`: those projections may have already resolved escapes and
+cannot distinguish all authored inputs. The expression tree already represents
+list logic and negation from `all` and `neq`; do not apply those a second time
+to a condition. Expansion operands stay separate in flat OR projections rather
+than being folded into legacy string alternatives. The parser preserves this
+input; it does not resolve placeholders or choose an expansion policy.
+
+The [Sigma specification](https://sigmahq.io/sigma-specification/specification/sigma-rules-specification.html#placeholders)
+describes backslash-escaped percent characters, while
+[pySigma's current documentation](https://sigmahq-pysigma.readthedocs.io/en/stable/reference/types.html#sigma.types.SigmaString.insert_placeholders)
+describes a different interpretation. Consumers must select the policy for
+their processing pipeline; preservation does not assert compatibility with
+either implementation's placeholder scanner.
 For safety, `expand` cannot be combined with encoding or `windash` value
 transforms in either order; those chains need an ordered placeholder pipeline
 that this parser does not represent.
