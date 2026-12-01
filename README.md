@@ -138,11 +138,25 @@ selectors, including in `all of them` and YAML merges. Differently cased names
 remain distinct, while identical repeated YAML keys are rejected.
 
 For correlation `value_count`, `condition.field: [User]` has the same field
-identity as scalar `User`. Valid multi-field lists are currently unsupported:
-`ExtractFile` reports this in `Errors` and returns no `Rules` or `Correlations`.
+identity as scalar `User`. The existing `ExtractFile` and `ExtractFileContext`
+reject multi-field lists with `Errors` and no `Rules` or `Correlations`, so
+consumers of the legacy singular `Correlation.Field` never see a partial field.
 Empty lists, empty field names, and non-string list members also produce field
 shape diagnostics. A scalar literal such as `'[User Workstation]'` remains a
-literal field name. These diagnostics use the existing string error API.
+literal field name.
+
+To preserve multiple fields, explicitly opt in with `ExtractFileV2` or
+`ExtractFileV2Context`. Their `FileV2` and recursively linked `CorrelationV2`
+results use `MetricFields` for the whole metric: a scalar or singleton becomes
+one element, and a multi-field list retains its order, spelling and duplicates.
+These are not alternative conditions, and `CorrelationV2` intentionally has no
+singular `Field` projection. Grouping, per-rule aliases, threshold conditions,
+references, diagnostics and resource limits remain available. Check `Errors`
+before using either result. The [Sigma specification](https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-correlation-rules-specification.md#value-count-value_count)
+says multiple fields are linked by AND, without spelling out the full counting
+algorithm; the [specification change](https://github.com/SigmaHQ/sigma-specification/pull/163)
+identifies distinct field-value tuples as its motivation. This API preserves the
+fields and does not resolve that interpretation or execute a correlation.
 
 Correlation `generate` accepts a YAML Boolean at either the document level or
 inside `correlation`. A true value in either location permits referenced
