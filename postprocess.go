@@ -205,7 +205,7 @@ var comparisonOperators = map[string]bool{">": true, ">=": true, "<": true, "<="
 
 // conditionIdentity holds all non-operand leaf metadata. LogicalOp is a
 // connection in the legacy flat projection, not part of a predicate's identity.
-// Field casing retains the existing expression/flat caller policies.
+// Field identities retain their authored case, independently of value matching.
 type conditionIdentity struct {
 	Field, Operator, ValueReference, DatePart, SourceField, NumberText, BoolValue      string
 	Negated, CaseSensitive, Multiline, DotAll, RequiresExpansion, IsComputed, NullTest bool
@@ -234,7 +234,7 @@ func metadataIdentity(c Condition) conditionIdentity {
 func sameConditionGroup(a, b Condition) bool {
 	ak, aok := alternativeKey(a)
 	bk, bok := alternativeKey(b)
-	if !aok || !bok || a.Negated || !strings.EqualFold(ak.Field, bk.Field) {
+	if !aok || !bok || a.Negated || ak.Field != bk.Field {
 		return false
 	}
 	ak.Field, bk.Field = "", ""
@@ -252,25 +252,38 @@ func conditionAlternatives(cond Condition, budgets ...*parseBudget) []string {
 
 // deduplicateConditions removes duplicate conditions by field+operator+value.
 func deduplicateConditions(conditions []Condition, budgets ...*parseBudget) []Condition {
+	result, _ := deduplicateConditionsWithWarning(conditions, budgets...)
+	return result
+}
+
+// Duplicate removal is safe for a homogeneous AND or OR, but in a mixed
+// projection a repeated leaf can bridge groups and its removal can alter the
+// represented formula. Keep the compatibility projection and warn callers.
+func deduplicateConditionsWithWarning(conditions []Condition, budgets ...*parseBudget) ([]Condition, bool) {
 	b := budgetFrom(budgets)
 	b.node(2 * len(conditions))
 	if len(conditions) == 0 {
-		return conditions
+		return conditions, false
 	}
 
 	seen := make(map[conditionKey]bool)
 	result := make([]Condition, 0, len(conditions))
+	var hasAnd, hasOr, duplicate bool
 
 	for _, cond := range conditions {
 		b.step(1)
+		hasAnd = hasAnd || cond.LogicalOp == "AND"
+		hasOr = hasOr || cond.LogicalOp == "OR"
 		key := conditionDedupKey(cond, b)
 		if !seen[key] {
 			seen[key] = true
 			result = append(result, cond)
+		} else {
+			duplicate = true
 		}
 	}
 
-	return result
+	return result, duplicate && hasAnd && hasOr
 }
 
 type conditionKey struct {
@@ -290,8 +303,6 @@ func conditionDedupKey(cond Condition, budgets ...*parseBudget) conditionKey {
 		b.step(len(cond.BinaryValue.Base64) + len(cond.BinaryValue.Operator) + len(cond.BinaryValue.Transforms))
 	}
 	b.step(len(cond.NumberText) + len(cond.BoolValue) + len(cond.Field) + len(cond.Value) + len(cond.Operator) + len(cond.ValueReference) + len(cond.DatePart) + len(cond.SourceField) + 1)
-	b.output(len(cond.Field)) // possible lowercase field copy
-	metadata.Field = strings.ToLower(cond.Field)
 	var alternatives strings.Builder
 	for _, value := range cond.Alternatives {
 		b.step(len(value) + 1)
