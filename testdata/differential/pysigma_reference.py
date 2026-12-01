@@ -56,6 +56,15 @@ def main():
     results = []
     for case in cases:
         collection = SigmaCollection.from_dicts(case["documents"])
+        if case.get("case_order"):
+            from sigma.types import SigmaCasedString, SigmaExpansion
+            item = collection.rules[0].detection.detections["sel"].detection_items[0]
+            def casesensitive(value):
+                if isinstance(value, SigmaExpansion):
+                    return [isinstance(part, SigmaCasedString) for part in value.values]
+                return [isinstance(value, SigmaCasedString)]
+            results.append({"name": case["name"], "cased": [flag for value in item.value for flag in casesensitive(value)]})
+            continue
         if case.get("binary"):
             from sigma.types import SpecialChars
             rule = collection.rules[0]

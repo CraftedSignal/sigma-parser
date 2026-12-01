@@ -51,7 +51,7 @@ jobs:
           SIGMA_PYSIGMA_PATH: ${{ github.workspace }}/.upstream/pysigma
           GOWORK: 'off'
         run: |
-          if ! go test . -json -run '^TestPySigma(CorrelationGenerate|BinaryWildcard)Differential$' -count=1 -timeout=2m > "$RUNNER_TEMP/pysigma-results.json"; then
+          if ! go test . -json -run '^TestPySigma(CorrelationGenerate|BinaryWildcard|ModifierCase)Differential$' -count=1 -timeout=2m > "$RUNNER_TEMP/pysigma-results.json"; then
             cat "$RUNNER_TEMP/pysigma-results.json"
             exit 1
           fi

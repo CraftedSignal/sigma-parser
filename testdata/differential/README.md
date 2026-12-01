@@ -1,8 +1,8 @@
 # Pinned pySigma differential checks
 
-Normal `go test ./...` skips `TestPySigmaCorrelationGenerateDifferential` before
-starting any subprocess. It does not need Python, a checkout, or network access.
-The required SigmaHQ conformance workflow runs the pinned correlation oracle
+Normal `go test ./...` skips the three pySigma differential families before
+starting any subprocess when neither oracle environment variable is set. It does not need Python, a checkout, or network access.
+The required SigmaHQ conformance workflow runs all three pinned oracle families
 on pull requests, main pushes, scheduled runs, and manual runs. Release
 validation calls that workflow, so publishing waits for the oracle too.
 CI pins Python 3.11.14, the source revision below, and all runtime dependencies.
@@ -16,6 +16,13 @@ detection and correlation targets, chains, shared references, references by ID
 and name, and every document permutation. It compares sorted independent
 rule/correlation names and the complete detection inventory. Unit tests separately
 protect document output order, pointer identity, and parser-specific APIs.
+
+The mandatory matrix also includes `TestPySigmaBinaryWildcardDifferential` for
+shared ASCII wildcard tokens through UTF-16 encodings and
+`TestPySigmaModifierCaseDifferential` for 32 bounded modifier-order cases. The
+case family compares resulting `SigmaCasedString` markers with public Go
+`CaseSensitive` flags, including both orders of encodings, actual and no-op
+windash, position modifiers, expand, fieldref, and mixed/restoring chains.
 
 ## One-time local setup
 
@@ -41,7 +48,7 @@ From the Go repository root:
 ```sh
 SIGMA_PYSIGMA_PYTHON=/tmp/sigma-pysigma-venv/bin/python \
 SIGMA_PYSIGMA_PATH=/tmp/sigma-pysigma-reference \
-GOWORK=off go test ./... -run '^TestPySigmaCorrelationGenerateDifferential$' -count=1
+GOWORK=off go test ./... -run '^TestPySigma(CorrelationGenerate|BinaryWildcard|ModifierCase)Differential$' -count=1
 ```
 
 Both variables are required once either is explicitly set. A wrong revision,
@@ -62,6 +69,19 @@ child's references. It is not a general Sigma evaluator or backend query oracle.
 Known parser extensions (document-level `generate`) and malformed-input handling
 are intentionally outside the overlap. This test compares normalized output
 identity, not serialized object topology or pySigma's internal sort order.
+
+Case-marker survival is a pinned pySigma parity contract in the shared domain,
+not a claim that the specification explicitly defines every transform's case
+behavior. Encodings and fieldref discard an earlier cased marker; position
+modifiers and expand preserve it. Windash discards it only when expansion
+actually occurs. A later cased restores sensitivity. Go intentionally expands
+more windash occurrences: in-word, adjacent, trailing, and Unicode dash
+occurrences can therefore expand and lose an earlier case marker here while
+remaining unexpanded and cased in pySigma. The differential family covers the
+shared word-start `-abc` expansion and no-op `abc`, not those broader cases.
+The existing Go `fieldref|cased` extension is also outside the matrix because
+pinned pySigma rejects it. Authored `Expansion.Modifiers` provenance is tested
+separately from resulting case semantics.
 
 To change the reference, review the upstream behavior first, update the revision
 in `pysigma_reference.py`, these setup instructions, and dependency pins together,

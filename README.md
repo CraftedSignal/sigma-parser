@@ -559,11 +559,31 @@ AGPL-3.0 - see [LICENSE](LICENSE) for details.
 ## Optional reference differential testing
 
 The [pinned local pySigma harness](testdata/differential/README.md) compares
-correlation generation outputs across a bounded shared-reference matrix. It skips
-in normal Go tests and introduces no mandatory Python or network dependency.
+correlation generation outputs, binary wildcard tokens, and modifier case semantics
+across bounded shared-domain matrices. These three oracle families are mandatory
+in the SigmaHQ conformance workflow and release validation; they skip in normal
+Go tests without the oracle environment and introduce no Python or network
+requirement for those local runs.
+
+Case handling follows the pinned pySigma value types in the shared domain:
+`cased|base64` yields case-insensitive text, while `base64|cased` yields
+case-sensitive text. Base64offset, UTF-16 encodings, and fieldref similarly discard
+an earlier case marker. Position modifiers and expand preserve it. Actual windash
+expansion discards the marker; a no-op windash preserves it, and a later cased
+restores sensitivity. These are pySigma parity rules; the specification's modifier
+ordering rule alone does not define whether each transform preserves case.
+Authored expansion modifier order remains available in `Expansion.Modifiers`.
+The existing `fieldref|cased` parser extension remains supported even though the
+pinned pySigma rejects that chain.
 
 ### Windash compatibility
 
 `windash` follows the [Sigma modifiers appendix v2.1.0](https://sigmahq.io/sigma-specification/specification/sigma-appendix-modifiers.html#string-modifiers): every occurrence of `-`, `/`, `–`, `—`, or `―` independently expands to all five alternatives. This includes in-word, adjacent, and trailing occurrences, including slashes in paths. This broadens matches compared with the former pySigma-like word-start-only behavior. For example, `x-forwarded` also matches `x/forwarded` and the three Unicode dash variants; `-/` generates 25 alternatives.
+
+Because this parser expands more windash occurrences than pinned pySigma,
+`cased|windash` can also differ in case handling outside their shared domain.
+For example, `x-forwarded` expands and loses the earlier case marker here, while
+pinned pySigma leaves it unexpanded and case-sensitive. Put cased after windash
+to request case-sensitive expanded alternatives.
 
 Modifier order remains significant; each authored list value's alternatives stay ORed together, while `all` ANDs those original value groups. Expansion uses the existing cumulative work, output, and variant budgets. Rules with many interchangeable characters may now exceed those limits; a rejected or canceled parse returns errors without partial detection semantics. Semantic analysis shares its budget with enrichment and can reach a limit earlier than condition extraction.
