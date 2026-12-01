@@ -53,7 +53,10 @@ type SemanticConditionExpression struct {
 type SemanticDetection struct {
 	Name       string      `json:"name"`
 	Conditions []Condition `json:"conditions,omitempty"`
-	Keyword    bool        `json:"keyword,omitempty"`
+	// Keyword reports a nonempty, successfully resolved selection whose
+	// predicates all search the full event rather than a named field. This
+	// includes modifier-only keyword mappings.
+	Keyword bool `json:"keyword,omitempty"`
 }
 
 // SemanticJoin is present for API parity with other parser packages. Sigma has
