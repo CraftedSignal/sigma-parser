@@ -2,7 +2,7 @@
 import json
 import sys
 
-tests = ("TestPySigmaCorrelationGenerateDifferential", "TestPySigmaBinaryWildcardDifferential")
+tests = ("TestPySigmaCorrelationGenerateDifferential", "TestPySigmaBinaryWildcardDifferential", "TestPySigmaModifierCaseDifferential")
 events = [json.loads(line) for line in sys.stdin if line.strip()]
 outcomes = {test: [event["Action"] for event in events
                    if event.get("Test") == test and event["Action"] in ("pass", "fail", "skip")]

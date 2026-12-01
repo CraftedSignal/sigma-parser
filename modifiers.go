@@ -73,22 +73,23 @@ func isKeywordModifierChain(parts []string) bool {
 
 // fieldSpec is a detection field with its modifier chain interpreted.
 type fieldSpec struct {
-	budget    *parseBudget
-	field     string
-	kind      valueKind
-	compare   string // ">", ">=", "<" or "<=" for kindCompare
-	datePart  string // minute, hour, day, week, month or year
-	steps     []string
-	openStart bool // contains or endswith applies
-	openEnd   bool // contains or startswith applies
-	cased     bool
-	reFlagI   bool
-	reFlagM   bool
-	reFlagS   bool
-	allOf     bool
-	negated   bool
-	expand    bool
-	modifiers []string // Authored modifier order, retained for expansion.
+	budget         *parseBudget
+	field          string
+	kind           valueKind
+	compare        string // ">", ">=", "<" or "<=" for kindCompare
+	datePart       string // minute, hour, day, week, month or year
+	steps          []string
+	openStart      bool // contains or endswith applies
+	openEnd        bool // contains or startswith applies
+	cased          bool // Resulting value semantics, not authored modifier presence.
+	casedAfterStep int  // Number of string steps before the last cased modifier.
+	reFlagI        bool
+	reFlagM        bool
+	reFlagS        bool
+	allOf          bool
+	negated        bool
+	expand         bool
+	modifiers      []string // Authored modifier order, retained for expansion.
 }
 
 // parseFieldSpec interprets "Field|mod1|mod2" with the modifier rules of the
@@ -165,6 +166,7 @@ func parseFieldSpec(fieldWithMods string, budgets ...*parseBudget) (fieldSpec, [
 				fail("fieldref modifier only applies to an unmodified value")
 			}
 			spec.kind = kindFieldRef
+			spec.cased = false
 		case modifier == "contains", modifier == "startswith", modifier == "endswith":
 			if (spec.kind != kindString && spec.kind != kindRegex && spec.kind != kindFieldRef) || spec.compare != "" || spec.datePart != "" {
 				fail("%s modifier does not apply to this value type", modifier)
@@ -177,11 +179,18 @@ func parseFieldSpec(fieldWithMods string, budgets ...*parseBudget) (fieldSpec, [
 				fail("%s modifier needs a string value", modifier)
 			}
 			spec.steps = append(spec.steps, modifier)
+			// pySigma encodings construct ordinary strings; windash is handled
+			// per value because only actual expansions discard the input subtype.
+			// A later cased modifier can restore sensitivity.
+			if modifier != "windash" {
+				spec.cased = false
+			}
 		case modifier == "cased":
 			if spec.kind != kindString && spec.kind != kindFieldRef {
 				fail("cased modifier needs a string value")
 			}
 			spec.cased = true
+			spec.casedAfterStep = len(spec.steps)
 		case modifier == "all":
 			spec.allOf = true
 		case modifier == "neq":
@@ -455,19 +464,35 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 	if _, isString := value.(string); isString {
 		variants = []sigmaString{parseSigmaString(text)}
 	}
+	cases := []bool{base.CaseSensitive}
 	binary := false
 	binaryPattern := false
-	for _, step := range spec.steps {
+	for stepIndex, step := range spec.steps {
 		if step == "utf16le" || step == "utf16be" || step == "utf16" {
 			for _, variant := range variants {
 				binaryPattern = binaryPattern || variant.hasWildcards()
 			}
 		}
-		next, err := applyStringStep(step, variants, b)
-		if err != "" {
-			return nil, []string{b.formatError("field %q: %s", spec.field, err)}
+		var next []sigmaString
+		var nextCases []bool
+		for i, variant := range variants {
+			transformed, err := applyStringStep(step, []sigmaString{variant}, b)
+			if err != "" {
+				return nil, []string{b.formatError("field %q: %s", spec.field, err)}
+			}
+			cased := cases[i]
+			// Actual windash expansion constructs ordinary SigmaStrings in
+			// pySigma. A no-op windash retains the input subtype; a later
+			// authored cased modifier restores sensitivity to all variants.
+			if step == "windash" && len(transformed) > 1 && stepIndex >= spec.casedAfterStep {
+				cased = false
+			}
+			next = append(next, transformed...)
+			for range transformed {
+				nextCases = append(nextCases, cased)
+			}
 		}
-		variants = next
+		variants, cases = next, nextCases
 		switch step {
 		case "utf16le", "utf16be", "utf16":
 			binary = true
@@ -480,7 +505,7 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 		b.fail("conditions", b.limits.conditions)
 	}
 	leaves = make([]Condition, 0, len(variants))
-	for _, variant := range variants {
+	for variantIndex, variant := range variants {
 		length := 0
 		for _, part := range variant {
 			length += len(part.text) + 1
@@ -492,6 +517,7 @@ func (spec fieldSpec) valueLeaves(value any) (leaves []Condition, errs []string)
 			variant = variant.withWildcardPrefix().withWildcardSuffix()
 		}
 		leaf := base
+		leaf.CaseSensitive = cases[variantIndex]
 		if binary {
 			leaf.BinaryValue = binaryOperand(variant, positionOperator(spec.openStart, spec.openEnd), spec.steps, binaryPattern, b)
 		}
