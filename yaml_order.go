@@ -15,6 +15,7 @@ type mapEntry struct {
 	keyTag           string
 	valueTag         string
 	sequenceTags     []string
+	pendingSequence  *yaml.Node
 	keyTagConflict   bool
 	valueTagConflict bool
 }
@@ -197,7 +198,12 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 			for sequenceNode != nil && sequenceNode.Kind == yaml.AliasNode {
 				sequenceNode = sequenceNode.Alias
 			}
-			if retainSequenceTags(scope, key) && sequenceNode != nil && sequenceNode.Kind == yaml.SequenceNode {
+			if scope == documentScope && (key == "references" || key == "tags") && sequenceNode != nil && sequenceNode.Kind == yaml.SequenceNode {
+				// Defer item-tag inventory until the complete root is known to be a
+				// global-filter document. Ordinary rules can have large tag lists,
+				// and should not pay filter-only provenance costs.
+				entry.pendingSequence = sequenceNode
+			} else if retainSequenceTags(scope, key) && sequenceNode != nil && sequenceNode.Kind == yaml.SequenceNode {
 				b.node(len(sequenceNode.Content))
 				entry.sequenceTags = make([]string, len(sequenceNode.Content))
 				for j, item := range sequenceNode.Content {
@@ -216,6 +222,21 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 			} else {
 				outIndex[indexKey] = len(out)
 				out = append(out, entry)
+			}
+		}
+		if scope == documentScope && isGlobalFilterDocument(out) {
+			for i := range out {
+				sequenceNode := out[i].pendingSequence
+				if sequenceNode == nil {
+					continue
+				}
+				b.node(len(sequenceNode.Content))
+				out[i].sequenceTags = make([]string, len(sequenceNode.Content))
+				for j, item := range sequenceNode.Content {
+					b.step(1)
+					out[i].sequenceTags[j] = effectiveYAMLTag(item)
+				}
+				out[i].pendingSequence = nil
 			}
 		}
 		return out, nil

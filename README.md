@@ -371,11 +371,18 @@ to reject a private-only `them` selector as unresolved; the explicit pySigma
 mode resolves it. This option models only selector resolution, not pySigma's
 filter application or backend behavior.
 
-The supported metadata is `title`, optional `id`, `name`, `author`, `description`, `date`,
-`modified`, and `taxonomy`, plus mandatory string-valued `logsource` attributes
-(including `definition` or custom names). IDs are preserved strings; UUID v4 is
-recommended by the specification, not required here. Dates use `YYYY-MM-DD`.
-Unknown metadata fields and unsupported types diagnose rather than disappear.
+The supported formal metadata is `title`, optional `id`, `name`, `author`, `description`,
+`date`, `modified`, and `taxonomy`, plus mandatory string-valued `logsource`
+attributes (including `definition` or custom names). IDs are preserved strings;
+UUID v4 is recommended by the specification, not required here. Dates use
+`YYYY-MM-DD`.
+
+For pySigma interoperability, filters also preserve optional `license` as a
+string and `references` and `tags` as ordered string lists. These are extensions
+beyond the metadata fields enumerated by the formal [Sigma Filter specification](https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-filters-specification.md).
+Their authored strings and order are retained without URL, tag, or license
+validation or backend interpretation. Unknown/custom metadata fields and
+unsupported types diagnose rather than disappear.
 Selections are mappings or lists; arbitrary and multiple selection names are
 supported. Conditions must be Boolean selector strings: condition lists and
 aggregation pipes are unsupported. Malformed filter-bearing files return only
