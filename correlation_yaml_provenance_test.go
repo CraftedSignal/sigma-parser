@@ -159,32 +159,32 @@ correlation: {type: event_count, rules: [event_rule], timespan: 1h, condition: {
 	}
 }
 
-func TestRecursiveCollectionOverlayCannotLaunderAliasKeyTag(t *testing.T) {
+func TestRecursiveDocumentOverlayCannotLaunderAliasKeyTag(t *testing.T) {
 	for _, key := range []struct{ source, text string }{
 		{"true", "true"},
 		{"1", "1"},
 		{"2024-01-02", "2024-01-02"},
 	} {
 		base := "title: Event\nname: event_rule\ndetection: {sel: {event: ok}, condition: sel}\n---\naction: global\ncorrelation:\n  aliases: {" + key.source + ": {event_rule: Host}}\n---\ntitle: Count\nname: count\ncorrelation:\n  type: event_count\n  rules: [event_rule]\n  timespan: 1h\n  group-by: [\"" + key.text + "\"]\n  condition: {gte: 2}\n  aliases: {\"" + key.text + "\": {}}\n"
-		partial := ExtractFile(base)
+		partial := extractCorrelationOverlayForProvenance(base)
 		if len(partial.Errors) == 0 || len(partial.Correlations) != 0 {
 			t.Errorf("partial overlay laundered %q alias key: %+v", key.source, partial)
 		}
 		completeSource := strings.Replace(base, "{\""+key.text+"\": {}}", "{\""+key.text+"\": {event_rule: Host}}", 1)
-		complete := ExtractFile(completeSource)
+		complete := extractCorrelationOverlayForProvenance(completeSource)
 		if len(complete.Errors) != 0 || len(complete.Correlations) != 1 {
 			t.Errorf("complete string override of %q alias key failed: %+v", key.source, complete)
 		}
 	}
 }
 
-func TestCollectionOverlayRetainsBothConflictingAliasKeyTags(t *testing.T) {
+func TestDocumentOverlayRetainsBothConflictingAliasKeyTags(t *testing.T) {
 	for _, pair := range []struct{ global, local string }{
 		{"\"true\"", "true"},
 		{"true", "\"true\""},
 	} {
 		source := "title: Event\nname: event_rule\ndetection: {sel: {event: ok}, condition: sel}\n---\naction: global\ncorrelation:\n  aliases: {" + pair.global + ": {event_rule: Host}}\n---\ntitle: Count\nname: count\ncorrelation:\n  type: event_count\n  rules: [event_rule]\n  timespan: 1h\n  group-by: [\"true\"]\n  condition: {gte: 2}\n  aliases: {" + pair.local + ": {another_rule: OtherHost}}\n"
-		file := ExtractFile(source)
+		file := extractCorrelationOverlayForProvenance(source)
 		if len(file.Errors) == 0 || len(file.Correlations) != 0 {
 			t.Errorf("partial overlay lost conflicting key tags %s -> %s: %+v", pair.global, pair.local, file)
 		}
@@ -341,7 +341,7 @@ correlation: {type: event_count, rules: [event_rule], timespan: 1h, condition: {
 	}
 }
 
-func TestCollectionOverlaysRetainMappingTagProvenance(t *testing.T) {
+func TestDocumentOverlaysRetainMappingTagProvenance(t *testing.T) {
 	const rule = `title: Event
 name: event_rule
 detection: {sel: {event: ok}, condition: sel}
@@ -369,13 +369,12 @@ action: global
 			global := base(tc.global)
 			update := "---\ntitle: Count\nname: count\ncorrelation:\n" + strings.ReplaceAll(tc.local, `\n`, "\n") + "\n"
 			source := global + update
-			for api, file := range map[string]*File{"file": ExtractFile(source), "context": ExtractFileContext(context.Background(), source)} {
-				if tc.valid && (len(file.Errors) != 0 || len(file.Correlations) != 1) {
-					t.Errorf("%s complete mapping override rejected: %+v", api, file)
-				}
-				if !tc.valid && (len(file.Errors) == 0 || len(file.Correlations) != 0) {
-					t.Errorf("%s partial mapping override laundered inherited tag: %+v", api, file)
-				}
+			file := extractCorrelationOverlayForProvenance(source)
+			if tc.valid && (len(file.Errors) != 0 || len(file.Correlations) != 1) {
+				t.Errorf("complete mapping override rejected: %+v", file)
+			}
+			if !tc.valid && (len(file.Errors) == 0 || len(file.Correlations) != 0) {
+				t.Errorf("partial mapping override laundered inherited tag: %+v", file)
 			}
 		})
 	}
@@ -397,4 +396,26 @@ func TestCorrelationStringListsRequireSequenceNodeTag(t *testing.T) {
 	if file := ExtractFile(valid); len(file.Errors) != 0 || len(file.Correlations) != 1 {
 		t.Fatalf("explicit !!seq list tag rejected: %+v", file)
 	}
+}
+
+// Exercise the recursive overlay primitive directly. Authored meta documents
+// intentionally bypass collection globals; these checks still protect the
+// tag provenance mechanism used by detection global/repeat and YAML overlays.
+func extractCorrelationOverlayForProvenance(source string) *File {
+	b := budgetFrom(nil)
+	documents, err := yamlDocuments(source, b)
+	if err != nil {
+		return &File{Errors: []string{err.Error()}}
+	}
+	var merged orderedMap
+	for _, document := range documents {
+		if isCorrelationDocument(document) {
+			merged = mergeDocuments(merged, document, b)
+		}
+	}
+	c, _, errs := parseCorrelation(merged, b)
+	if len(errs) != 0 {
+		return &File{Errors: errs}
+	}
+	return &File{Correlations: []*Correlation{c}}
 }

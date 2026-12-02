@@ -132,6 +132,18 @@ authored; the parser does not fully validate duration syntax.
 | Correlation rules, v2.1.0 (all types, aliases, chaining) | Supported with the field-list boundary below; `ExtractFile` resolves references by name or id within the file |
 | Warnings | `Warnings` flags exact command-line values that can only be a parameter, such as `CommandLine: -NoProfile` |
 
+Collection `global` attributes apply to detection documents. Authored
+`correlation` and `filter` documents retain their own metadata and do not replace
+the detection document used by a following `repeat`. This follows the pinned
+[pySigma collection dispatcher](https://github.com/SigmaHQ/pySigma/blob/2b8f7ede906e3037c98c8b2e4b850c5a98d900a3/sigma/collection.py#L202).
+The legacy collection specification predates these meta rules and describes
+globals as applying to all following rule documents; their interaction is
+ambiguous in that wording. Earlier versions of this parser merged globals into
+meta documents too, which could fabricate correlation identities or contaminate
+filter log sources. Define correlation aliases and other meta attributes directly
+on the meta document. Accumulated detection globals, recursive overlays, and
+`reset` behavior remain unchanged.
+
 Detection search identifiers retain their exact case. Only lowercase `condition`
 and legacy `timeframe` are control keys; `Condition` and `Timeframe` are ordinary
 selectors, including in `all of them` and YAML merges. Differently cased names
