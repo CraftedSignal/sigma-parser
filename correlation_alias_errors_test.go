@@ -23,3 +23,41 @@ func TestExtractFileReportsAliasErrorsInAStableOrder(t *testing.T) {
 		}
 	}
 }
+
+// Aliases use the explicit name attribute, even when rules references use IDs.
+func TestCorrelationAliasesRequireExplicitRuleName(t *testing.T) {
+	for _, correlationRule := range []bool{false, true} {
+		for _, tc := range []struct {
+			name, alias string
+			valid       bool
+		}{
+			{"", "base-id", false},
+			{"base", "base", true},
+			{"base", "base-id", false},
+			{"base", "Base", false},
+			{"base-id", "base-id", true},
+		} {
+			name := tc.name
+			kind := "detection:\n  sel: {A: 1}\n  condition: sel\n"
+			prefix := ""
+			if correlationRule {
+				prefix = "title: leaf\nname: leaf\ndetection:\n  sel: {A: 1}\n  condition: sel\n---\n"
+				kind = "correlation:\n  type: event_count\n  rules: [leaf]\n  timespan: 1m\n  condition: {gte: 1}\n"
+			}
+			nameLine := ""
+			alias := tc.alias
+			if name != "" {
+				nameLine = "name: " + name + "\n"
+			}
+			file := prefix + "title: base\nid: base-id\n" + nameLine + kind + "---\ntitle: outer\ncorrelation:\n  type: temporal\n  rules: [base-id]\n  timespan: 1h\n  group-by: [ip]\n  aliases:\n    ip: {" + alias + ": SourceIp}\n"
+			result := ExtractFile(file)
+			if !tc.valid {
+				if len(result.Errors) == 0 {
+					t.Errorf("correlation=%v: accepted alias %q for name %q", correlationRule, alias, name)
+				}
+			} else if len(result.Errors) != 0 {
+				t.Errorf("correlation=%v: rejected named alias referenced by ID: %v", correlationRule, result.Errors)
+			}
+		}
+	}
+}

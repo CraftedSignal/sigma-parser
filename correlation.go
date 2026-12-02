@@ -601,7 +601,14 @@ func resolveReferences(nodes []*fileNode, budgets ...*parseBudget) []string {
 		for alias, fields := range c.Aliases {
 			for rule := range fields {
 				b.step(len(c.Rules) + 1)
-				if !slices.ContainsFunc(c.Rules, func(r CorrelationRule) bool { return r.Name == rule }) {
+				if !slices.ContainsFunc(c.Rules, func(r CorrelationRule) bool {
+					// Alias keys identify explicit rule names, never the ID/title
+					// fallback used to label correlation references.
+					if r.Rule != nil {
+						return r.Rule.Name != "" && r.Rule.Name == rule
+					}
+					return r.Correlation != nil && r.Correlation.Name != "" && r.Correlation.Name == rule
+				}) {
 					aliasErrs = append(aliasErrs, b.formatError("correlation %q: alias %q maps rule %q, which the correlation does not reference", n.key(), alias, rule))
 				}
 			}
