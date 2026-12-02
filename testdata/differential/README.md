@@ -14,7 +14,11 @@ The test compares actual `ExtractFile` results with pySigma's
 expected outputs. Its 330 bounded cases cover explicit/default generate flags,
 detection and correlation targets, chains, shared references, references by ID
 and name, and every document permutation. It compares sorted independent
-rule/correlation names and the complete detection inventory. Unit tests separately
+rule/correlation names and the complete detection inventory. Four additional
+collection cases check that detection globals cannot supply a correlation ID or
+filter logsource, and that meta documents do not replace a repeat predecessor.
+Filter cases use pySigma's `collect_filters=True` and compare retained logsource
+maps without applying filters. Unit tests separately
 protect document output order, pointer identity, and parser-specific APIs.
 
 The mandatory matrix also includes `TestPySigmaBinaryWildcardDifferential` for

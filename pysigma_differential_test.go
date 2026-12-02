@@ -18,14 +18,16 @@ import (
 )
 
 type pysigmaCase struct {
-	Name      string           `json:"name"`
-	Documents []map[string]any `json:"documents"`
+	Name           string           `json:"name"`
+	Documents      []map[string]any `json:"documents"`
+	CollectFilters bool             `json:"collect_filters,omitempty"`
 }
 type pysigmaOutput struct {
-	Name         string   `json:"name"`
-	Rules        []string `json:"rules"`
-	Correlations []string `json:"correlations"`
-	Detections   []string `json:"detections"`
+	Name          string              `json:"name"`
+	Rules         []string            `json:"rules"`
+	Correlations  []string            `json:"correlations"`
+	Detections    []string            `json:"detections"`
+	FilterSources []map[string]string `json:"filter_sources,omitempty"`
 }
 
 // Normal tests never start Python or access the network. Explicit opt-in must
@@ -84,10 +86,21 @@ func TestPySigmaCorrelationGenerateDifferential(t *testing.T) {
 				documents = append(documents, string(encoded))
 			}
 			parsed := ExtractFile(strings.Join(documents, "---\n"))
+			var filterSources []map[string]string
+			if fixture.CollectFilters {
+				v2 := ExtractFileV2(strings.Join(documents, "---\n"))
+				if len(v2.Correlations) != 0 {
+					t.Fatal("filter fixture unexpectedly has correlations")
+				}
+				parsed = &File{Rules: v2.Rules, Errors: v2.Errors}
+				for _, filter := range v2.Filters {
+					filterSources = append(filterSources, filter.LogSource)
+				}
+			}
 			if len(parsed.Errors) != 0 {
 				t.Fatalf("Go parser errors: %v", parsed.Errors)
 			}
-			got := pysigmaOutput{Name: fixture.Name, Rules: []string{}, Correlations: []string{}, Detections: []string{}}
+			got := pysigmaOutput{Name: fixture.Name, Rules: []string{}, Correlations: []string{}, Detections: []string{}, FilterSources: filterSources}
 			for _, rule := range parsed.Rules {
 				got.Rules = append(got.Rules, rule.Name)
 			}
@@ -163,6 +176,15 @@ func pysigmaGenerateCases() []pysigmaCase {
 			addPermutations("shared-correlation/"+a.name+"/"+b.name, []map[string]any{detection, correlation("child", "event_rule", false), correlation("parent_a", "child", a.value), correlation("parent_b", "child", b.value)})
 		}
 	}
+	// An inherited detection ID must not become the correlation's own ID.
+	// Dedicated meta documents also leave the repeat predecessor untouched.
+	global := map[string]any{"action": "global", "id": "122929f4-2d8d-401d-bdc9-89a02e602f62", "logsource": map[string]any{"product": "windows"}, "detection": map[string]any{"sel": map[string]any{"A": "alpha"}, "condition": "sel"}}
+	event := map[string]any{"title": "Event", "name": "event_rule"}
+	cases = append(cases, pysigmaCase{Name: "collection/meta identity", Documents: []map[string]any{global, event, correlation("parent", "122929f4-2d8d-401d-bdc9-89a02e602f62", false)}})
+	cases = append(cases, pysigmaCase{Name: "collection/correlation repeat predecessor", Documents: []map[string]any{global, event, correlation("parent", "event_rule", true), {"action": "repeat", "name": "repeated", "title": "Repeated"}}})
+	filter := map[string]any{"title": "Filter", "logsource": map[string]any{"category": "test"}, "filter": map[string]any{"rules": "any", "sel": map[string]any{"F": "filter"}, "condition": "sel"}}
+	cases = append(cases, pysigmaCase{Name: "collection/filter scope", CollectFilters: true, Documents: []map[string]any{global, event, filter}})
+	cases = append(cases, pysigmaCase{Name: "collection/filter repeat predecessor", CollectFilters: true, Documents: []map[string]any{global, event, filter, {"action": "repeat", "name": "repeated", "title": "Repeated"}}})
 	return cases
 }
 

@@ -102,8 +102,10 @@ func yamlDocuments(content string, budgets ...*parseBudget) ([]orderedMap, error
 }
 
 // collectionDocuments applies Sigma collection actions and returns the rule
-// and correlation documents, each merged with the global attributes in
-// effect.
+// and meta documents. Authored correlation/filter documents do not inherit
+// detection-rule globals or replace the previous detection used by repeat,
+// matching pySigma's collection dispatch. Detection-rule action behavior is
+// otherwise unchanged.
 func collectionDocuments(documents []orderedMap, budgets ...*parseBudget) ([]orderedMap, error) {
 	b := budgetFrom(budgets)
 	var global, previous orderedMap
@@ -114,6 +116,10 @@ func collectionDocuments(documents []orderedMap, budgets ...*parseBudget) ([]ord
 		body := document.without("action")
 		switch action {
 		case nil:
+			if isCorrelationDocument(body) || isGlobalFilterDocument(body) {
+				rules = append(rules, body)
+				continue
+			}
 			previous = mergeDocuments(global, body, b)
 			rules = append(rules, previous)
 		case "global":

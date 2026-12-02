@@ -119,7 +119,7 @@ def main():
             except SigmaError:
                 results.append({"name": case["name"], "accepted": False, "trees": []})
             continue
-        collection = SigmaCollection.from_dicts(case["documents"])
+        collection = SigmaCollection.from_dicts(case["documents"], collect_filters=case.get("collect_filters", False))
         if case.get("case_order"):
             from sigma.types import SigmaCasedString, SigmaExpansion
             item = collection.rules[0].detection.detections["sel"].detection_items[0]
@@ -145,12 +145,15 @@ def main():
             results.append({"name": case["name"], "tokens": tokens})
             continue
         output = list(collection.get_output_rules())
-        results.append({
+        result = {
             "name": case["name"],
             "rules": sorted(r.name for r in output if not isinstance(r, SigmaCorrelationRule)),
             "correlations": sorted(r.name for r in output if isinstance(r, SigmaCorrelationRule)),
             "detections": sorted(r.name for r in collection.rules if not isinstance(r, SigmaCorrelationRule)),
-        })
+        }
+        if case.get("collect_filters"):
+            result["filter_sources"] = [f.logsource.to_dict() for f in collection.filters]
+        results.append(result)
     json.dump(results, sys.stdout, separators=(",", ":"))
 
 
