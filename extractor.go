@@ -3,6 +3,7 @@ package sigma
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -25,7 +26,7 @@ func ExtractConditionsContext(ctx context.Context, yamlContent string) *ParseRes
 	return guarded(ctx, yamlContent, func(b *parseBudget) *ParseResult {
 		return extractConditionsInternal(yamlContent, b)
 	}, func(message string) *ParseResult {
-		return &ParseResult{ComputedFields: make(map[string]string), Errors: []string{message}}
+		return &ParseResult{ExpressionIncomplete: true, ComputedFields: make(map[string]string), Errors: []string{message}}
 	})
 }
 
@@ -67,7 +68,7 @@ func extractConditionsInternal(yamlContent string, budgets ...*parseBudget) *Par
 	b.input(yamlContent)
 	rules, err := parseSigmaRules(yamlContent, b)
 	if err != nil {
-		return &ParseResult{ComputedFields: make(map[string]string), Errors: []string{err.Error()}}
+		return &ParseResult{ExpressionIncomplete: true, ComputedFields: make(map[string]string), Errors: []string{err.Error()}}
 	}
 	return extractConditionsFromRules(rules, b)
 }
@@ -75,7 +76,7 @@ func extractConditionsInternal(yamlContent string, budgets ...*parseBudget) *Par
 func extractConditionsFromRules(rules []*sigmaRule, budgets ...*parseBudget) *ParseResult {
 	b := budgetFrom(budgets)
 	if len(rules) == 0 {
-		return &ParseResult{ComputedFields: make(map[string]string), Errors: []string{"sigma rule missing 'detection' block"}}
+		return &ParseResult{ExpressionIncomplete: true, ComputedFields: make(map[string]string), Errors: []string{"sigma rule missing 'detection' block"}}
 	}
 	result := extractRule(rules[0], b)
 	if len(rules) == 1 {
@@ -88,6 +89,7 @@ func extractConditionsFromRules(rules []*sigmaRule, budgets ...*parseBudget) *Pa
 		b.step(1)
 		next := extractRule(rule, b)
 		expressions = append(expressions, next.Expression)
+		result.ExpressionIncomplete = result.ExpressionIncomplete || next.ExpressionIncomplete
 		if rule.LogSource != rules[0].LogSource {
 			result.LogSource = nil
 		}
@@ -156,13 +158,17 @@ func extractRule(rule *sigmaRule, budgets ...*parseBudget) *ParseResult {
 	condition, _ := rule.Detection.get("condition")
 	ast, aggExprs, multipleConditions, conditionErrs := parseDetectionCondition(condition, b)
 	result.Errors = append(result.Errors, conditionErrs...)
+	result.ExpressionIncomplete = len(conditionErrs) != 0 && conditionPredicateIncomplete(condition, b)
 	if ast == nil {
+		result.ExpressionIncomplete = true
 		result.Errors = append(result.Errors, "empty condition expression")
 		return result
 	}
 	result.Errors = append(result.Errors, conditionReferenceErrors(ast, items, b)...)
 	result.Expression = buildExpression(ast, items, b)
-	result.Errors = append(result.Errors, validateExpression(result.Expression, b)...)
+	expressionErrors := validateExpression(result.Expression, b)
+	result.Errors = append(result.Errors, expressionErrors...)
+	result.ExpressionIncomplete = result.ExpressionIncomplete || result.Expression == nil || len(expressionErrors) != 0 || expressionResolutionIncomplete(ast, items, b)
 	result.Warnings = commandLineWarnings(result.Expression, b)
 	result.Warnings = append(result.Warnings, singletonAllWarnings(rule.Detection, b)...)
 
@@ -260,4 +266,29 @@ func nonEmptyAggExprs(expr string) []string {
 		return nil
 	}
 	return []string{expr}
+}
+
+// conditionPredicateIncomplete separates predicate diagnostics from aggregation
+// lexer diagnostics. Only erroneous conditions need this extra budgeted pass.
+func conditionPredicateIncomplete(raw any, b *parseBudget) bool {
+	b.step(1)
+	defer b.enter()()
+	switch v := raw.(type) {
+	case string:
+		predicate, _, _ := strings.Cut(v, "|")
+		node, _, errs := parseConditionExpr(predicate, b)
+		return node == nil || len(errs) != 0
+	case []any:
+		if len(v) == 0 {
+			return true
+		}
+		for _, member := range v {
+			if conditionPredicateIncomplete(member, b) {
+				return true
+			}
+		}
+		return false
+	default:
+		return true
+	}
 }

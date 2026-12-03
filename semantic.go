@@ -11,6 +11,9 @@ import (
 // Sigma-specific selector logic next to the parser instead of rediscovering it
 // in platform adapters.
 type SemanticQuery struct {
+	// ExpressionIncomplete marks a partial or unavailable detection predicate.
+	// Consumers must reject Expression as authoritative when true.
+	ExpressionIncomplete     bool                         `json:"expression_incomplete,omitempty"`
 	Conditions               []Condition                  `json:"conditions,omitempty"`
 	Expression               *SemanticExpression          `json:"expression,omitempty"`
 	ConditionExpression      *SemanticConditionExpression `json:"condition_expression,omitempty"`
@@ -82,7 +85,7 @@ func AnalyzeQueryContext(ctx context.Context, ruleYAML string) *SemanticQuery {
 	return guarded(ctx, ruleYAML, func(b *parseBudget) *SemanticQuery {
 		return analyzeQuery(ruleYAML, b)
 	}, func(message string) *SemanticQuery {
-		return &SemanticQuery{Errors: []string{message}}
+		return &SemanticQuery{ExpressionIncomplete: true, Errors: []string{message}}
 	})
 }
 
@@ -90,7 +93,7 @@ func analyzeQuery(ruleYAML string, b *parseBudget) *SemanticQuery {
 	b.input(ruleYAML)
 	rules, err := parseSigmaRules(ruleYAML, b)
 	if err != nil {
-		result := &ParseResult{ComputedFields: make(map[string]string), Errors: []string{err.Error()}}
+		result := &ParseResult{ExpressionIncomplete: true, ComputedFields: make(map[string]string), Errors: []string{err.Error()}}
 		return semanticFromExtraction(result, b)
 	}
 	semantic := semanticFromExtraction(extractConditionsFromRules(rules, b), b)
@@ -106,21 +109,22 @@ func semanticFromExtraction(result *ParseResult, budgets ...*parseBudget) *Seman
 		return nil
 	}
 	return &SemanticQuery{
-		Conditions:     cloneSemanticConditions(result.Conditions, b),
-		Expression:     semanticExpressionFromParseExpression(result.Expression, b),
-		GroupByFields:  cloneSemanticStrings(result.GroupByFields, b),
-		ComputedFields: cloneSemanticStringMap(result.ComputedFields, b),
-		Commands:       cloneSemanticStrings(result.Commands, b),
-		Joins:          semanticJoinsFromParseJoins(result.Joins),
-		Errors:         cloneSemanticStrings(result.Errors, b),
-		Warnings:       cloneSemanticStrings(result.Warnings, b),
-		LogSource:      cloneSemanticLogSource(result.LogSource),
-		Level:          result.Level,
-		Status:         result.Status,
-		Title:          result.Title,
-		Tags:           cloneSemanticStrings(result.Tags, b),
-		Scope:          cloneSemanticStrings(result.Scope, b),
-		Timeframe:      result.Timeframe,
+		Conditions:           cloneSemanticConditions(result.Conditions, b),
+		Expression:           semanticExpressionFromParseExpression(result.Expression, b),
+		ExpressionIncomplete: result.ExpressionIncomplete,
+		GroupByFields:        cloneSemanticStrings(result.GroupByFields, b),
+		ComputedFields:       cloneSemanticStringMap(result.ComputedFields, b),
+		Commands:             cloneSemanticStrings(result.Commands, b),
+		Joins:                semanticJoinsFromParseJoins(result.Joins),
+		Errors:               cloneSemanticStrings(result.Errors, b),
+		Warnings:             cloneSemanticStrings(result.Warnings, b),
+		LogSource:            cloneSemanticLogSource(result.LogSource),
+		Level:                result.Level,
+		Status:               result.Status,
+		Title:                result.Title,
+		Tags:                 cloneSemanticStrings(result.Tags, b),
+		Scope:                cloneSemanticStrings(result.Scope, b),
+		Timeframe:            result.Timeframe,
 	}
 }
 
