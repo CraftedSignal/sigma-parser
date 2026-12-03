@@ -151,8 +151,9 @@ func parseFieldSpec(fieldWithMods string, budgets ...*parseBudget) (fieldSpec, [
 			}
 			spec.datePart = modifier
 		case modifier == "exists":
-			if index > 0 || len(parts) > 2 {
-				fail("exists modifier cannot be combined with other modifiers")
+			if index > 0 {
+				fail("exists modifier only applies before list-level modifiers")
+				continue
 			}
 			spec.kind = kindExists
 		case modifier == "fieldref":

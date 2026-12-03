@@ -114,8 +114,8 @@ func expressionORRegions(expression *Expression, budgets ...*parseBudget) ([]int
 	var regions []int
 	var nestedOR []bool
 	regionID := 0
-	var walk func(*Expression, int, bool)
-	walk = func(node *Expression, inheritedRegion int, grouped bool) {
+	var walk func(*Expression, int, bool, bool)
+	walk = func(node *Expression, inheritedRegion int, grouped, negated bool) {
 		b.step(1)
 		if node == nil {
 			return
@@ -127,9 +127,25 @@ func expressionORRegions(expression *Expression, budgets ...*parseBudget) ([]int
 			nestedOR = append(nestedOR, grouped)
 			return
 		}
+		if node.Kind == ExpressionNot {
+			for _, child := range node.Children {
+				b.step(1)
+				walk(child, inheritedRegion, grouped, !negated)
+			}
+			return
+		}
+		if node.Kind == ExpressionThreshold {
+			// Threshold predicates cannot be represented by the flat projection.
+			for _, child := range node.Children {
+				b.step(1)
+				walk(child, 0, true, negated)
+			}
+			return
+		}
+		effectiveOR := (node.Kind == ExpressionOr) != negated
 		childRegion := 0
 		childGrouped := true
-		if node.Kind == ExpressionOr {
+		if effectiveOR {
 			childRegion = inheritedRegion
 			if childRegion == 0 {
 				regionID++
@@ -139,10 +155,10 @@ func expressionORRegions(expression *Expression, budgets ...*parseBudget) ([]int
 		}
 		for _, child := range node.Children {
 			b.step(1)
-			walk(child, childRegion, childGrouped)
+			walk(child, childRegion, childGrouped, negated)
 		}
 	}
-	walk(expression, 0, false)
+	walk(expression, 0, false, false)
 	return regions, nestedOR
 }
 

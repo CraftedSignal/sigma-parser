@@ -318,8 +318,10 @@ existing text or operator semantics. Consumers must use this metadata to
 distinguish Boolean equality from string equality.
 
 Modifier input is checked before scalar conversion. `exists` takes a YAML
-Boolean and requires a field; regex, CIDR, field references, `expand`, and
-string transformations take authored strings. Generic `contains`,
+Boolean and requires a field; it may precede the list-level `all` and `neq`
+modifiers, while `all`/`neq` before `exists` remains invalid. Regex, CIDR,
+field references, `expand`, and string transformations take authored strings.
+Generic `contains`,
 `startswith`, `endswith`, and `cased` still accept numeric scalars. `all`
 requires an authored nonempty list, including a singleton list; duplicate
 removal does not change that rule. Field references reject unescaped wildcard
