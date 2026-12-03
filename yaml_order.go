@@ -118,7 +118,7 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 						b.step(1)
 						indexKey := orderedMapIndexKey(entry.key, scope)
 						if index, exists := outIndex[indexKey]; exists {
-							if tracksKeyTagConflicts(scope) && out[index].keyTag != entry.keyTag {
+							if tracksEntryKeyTagConflicts(scope, entry.key) && out[index].keyTag != entry.keyTag {
 								out[index].keyTagConflict = true
 							}
 							out[index].keyTagConflict = out[index].keyTagConflict || entry.keyTagConflict
@@ -203,7 +203,7 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 				// global-filter document. Ordinary rules can have large tag lists,
 				// and should not pay filter-only provenance costs.
 				entry.pendingSequence = sequenceNode
-			} else if retainSequenceTags(scope, key) && sequenceNode != nil && sequenceNode.Kind == yaml.SequenceNode {
+			} else if (scope == documentScope && key == "scope" || retainSequenceTags(scope, key)) && sequenceNode != nil && sequenceNode.Kind == yaml.SequenceNode {
 				b.node(len(sequenceNode.Content))
 				entry.sequenceTags = make([]string, len(sequenceNode.Content))
 				for j, item := range sequenceNode.Content {
@@ -215,7 +215,7 @@ func decodeOrderedScope(node *yaml.Node, b *parseBudget, scope yamlScope) (any, 
 			if duplicate && scope == correlationConditionScope && key == "field" {
 				out = append(out, entry)
 			} else if index, exists := outIndex[indexKey]; exists {
-				if tracksKeyTagConflicts(scope) {
+				if tracksEntryKeyTagConflicts(scope, key) {
 					entry.keyTagConflict = entry.keyTagConflict || out[index].keyTagConflict || out[index].keyTag != entry.keyTag
 				}
 				out[index] = entry
@@ -346,6 +346,10 @@ func resolvedYAMLNode(node *yaml.Node) *yaml.Node {
 
 func tracksKeyTagConflicts(scope yamlScope) bool {
 	return scope == correlationAliasesScope || scope == correlationAliasFieldsScope || scope == globalFilterScope || scope == globalFilterLogSourceScope
+}
+
+func tracksEntryKeyTagConflicts(scope yamlScope, key string) bool {
+	return tracksKeyTagConflicts(scope) || scope == documentScope && key == "scope"
 }
 
 func retainSequenceTags(scope yamlScope, key string) bool {

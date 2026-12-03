@@ -139,6 +139,7 @@ func extractRule(rule *sigmaRule, budgets ...*parseBudget) *ParseResult {
 	result.Level = rule.Level
 	result.Status = rule.Status
 	result.Tags = rule.Tags
+	result.Scope = rule.Scope
 	if rule.LogSource.Category != "" || rule.LogSource.Product != "" || rule.LogSource.Service != "" {
 		result.LogSource = &LogSource{
 			Category: rule.LogSource.Category,

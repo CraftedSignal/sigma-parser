@@ -6,6 +6,7 @@ import (
 	"io"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 )
@@ -22,6 +23,7 @@ type sigmaRule struct {
 	Status    string
 	Level     string
 	Tags      []string
+	Scope     []string
 	LogSource logSource
 	// Detection is the detection block with its key order preserved.
 	Detection orderedMap
@@ -222,6 +224,11 @@ func ruleFromDocument(document orderedMap, budgets ...*parseBudget) (*sigmaRule,
 	rule.Status = documentString(document, "status", b)
 	rule.Level = documentString(document, "level", b)
 	rule.Tags = documentStrings(document, "tags", b)
+	scope, err := scopeStringsFromDocument(document, b)
+	if err != nil {
+		return nil, err
+	}
+	rule.Scope = scope
 	if value, ok := document.get("logsource"); ok {
 		source, ok := value.(orderedMap)
 		if !ok {
@@ -236,6 +243,49 @@ func ruleFromDocument(document orderedMap, budgets ...*parseBudget) (*sigmaRule,
 		}
 	}
 	return rule, nil
+}
+
+// scopeStringsFromDocument reads the Sigma 2.1 scope list without coercing authored YAML
+// values. Scope is an optional sequence of strings, each at least two Unicode
+// code points long.
+func scopeStringsFromDocument(document orderedMap, b *parseBudget) ([]string, error) {
+	entry, present := document.entry("scope")
+	if !present {
+		return nil, nil
+	}
+	fail := func(message string) ([]string, error) {
+		b.output(len(message))
+		return nil, errors.New(message)
+	}
+	if entry.keyTag != "!!str" {
+		return fail("sigma rule 'scope' key must be a string")
+	}
+	if entry.keyTagConflict {
+		return fail("sigma rule 'scope' key has conflicting YAML tags")
+	}
+	values, ok := entry.value.([]any)
+	if entry.valueTag != "!!seq" || !ok {
+		return fail("sigma rule 'scope' must be a sequence of strings")
+	}
+	if len(entry.sequenceTags) != len(values) {
+		return fail("sigma rule 'scope' must be a sequence of strings")
+	}
+	b.node(len(values))
+	out := make([]string, len(values))
+	for i, value := range values {
+		b.step(1)
+		text, isString := value.(string)
+		if !isString || entry.sequenceTags[i] != "!!str" {
+			return fail("sigma rule 'scope' entries must be strings")
+		}
+		b.step(len(text))
+		if utf8.RuneCountInString(text) < 2 {
+			return fail("sigma rule 'scope' entries must contain at least 2 Unicode characters")
+		}
+		b.output(len(text))
+		out[i] = text
+	}
+	return out, nil
 }
 
 func documentString(document orderedMap, key string, budgets ...*parseBudget) string {

@@ -26,6 +26,7 @@ type SemanticQuery struct {
 	Status                   string                       `json:"status,omitempty"`
 	Title                    string                       `json:"title,omitempty"`
 	Tags                     []string                     `json:"tags,omitempty"`
+	Scope                    []string                     `json:"scope,omitempty"`
 	Timeframe                string                       `json:"timeframe,omitempty"`
 	Aggregations             []string                     `json:"aggregations,omitempty"`
 	MultipleConditionStrings bool                         `json:"multiple_condition_strings,omitempty"`
@@ -118,6 +119,7 @@ func semanticFromExtraction(result *ParseResult, budgets ...*parseBudget) *Seman
 		Status:         result.Status,
 		Title:          result.Title,
 		Tags:           cloneSemanticStrings(result.Tags, b),
+		Scope:          cloneSemanticStrings(result.Scope, b),
 		Timeframe:      result.Timeframe,
 	}
 }
