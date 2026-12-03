@@ -43,14 +43,17 @@ type ExpansionOperand struct {
 
 // ParseResult holds the complete extraction result from a Sigma rule.
 type ParseResult struct {
-	Conditions     []Condition       // Extracted conditions
-	Expression     *Expression       // Lossless boolean expression tree for the detection condition
-	GroupByFields  []string          // Fields from aggregation group-by clauses
-	ComputedFields map[string]string // Always empty for Sigma
-	Commands       []string          // Aggregation commands detected (e.g., "count", "sum")
-	Joins          []JoinInfo        // Always empty for Sigma (no joins)
-	Errors         []string          // Parse errors: the rule is not valid Sigma
-	Warnings       []string          // Valid Sigma that likely does not match as meant, or whose flat conditions projection loses grouping
+	Conditions []Condition // Extracted conditions
+	Expression *Expression // Boolean expression tree; partial when ExpressionIncomplete is true
+	// ExpressionIncomplete means the authored detection predicate could not be fully
+	// resolved. Consumers must reject Expression as an authoritative predicate.
+	ExpressionIncomplete bool
+	GroupByFields        []string          // Fields from aggregation group-by clauses
+	ComputedFields       map[string]string // Always empty for Sigma
+	Commands             []string          // Aggregation commands detected (e.g., "count", "sum")
+	Joins                []JoinInfo        // Always empty for Sigma (no joins)
+	Errors               []string          // Parse errors: the rule is not valid Sigma
+	Warnings             []string          // Valid Sigma that likely does not match as meant, or whose flat conditions projection loses grouping
 
 	// Sigma-specific metadata (additive — doesn't break adapter compatibility)
 	LogSource *LogSource // Log source from the rule

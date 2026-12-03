@@ -135,3 +135,45 @@ func compactExpression(kind ExpressionKind, children []*Expression) *Expression 
 	}
 	return &Expression{Kind: kind, Children: children}
 }
+
+// expressionResolutionIncomplete follows only the authored condition's references.
+// Diagnostics from unused selectors cannot make a resolved predicate partial.
+func expressionResolutionIncomplete(node condNode, items map[string]*detectionItem, b *parseBudget) bool {
+	b.step(1)
+	defer b.enter()()
+	switch n := node.(type) {
+	case condNodeRef:
+		item := items[n.name]
+		return item == nil || item.incomplete || item.expr == nil
+	case condNodeQuantifier:
+		names := matchDetectionItems(n.pattern, items, b)
+		if len(names) == 0 {
+			return true
+		}
+		for _, name := range names {
+			b.step(1)
+			if items[name].incomplete || items[name].expr == nil {
+				return true
+			}
+		}
+		return false
+	case condNodeNot:
+		return expressionResolutionIncomplete(n.child, items, b)
+	case condNodeAnd:
+		for _, child := range n.children {
+			if expressionResolutionIncomplete(child, items, b) {
+				return true
+			}
+		}
+		return len(n.children) == 0
+	case condNodeOr:
+		for _, child := range n.children {
+			if expressionResolutionIncomplete(child, items, b) {
+				return true
+			}
+		}
+		return len(n.children) == 0
+	default:
+		return true
+	}
+}

@@ -2,6 +2,7 @@ package sigma
 
 // detectionItem holds the resolved match logic of a named search identifier.
 type detectionItem struct {
+	incomplete bool
 	name       string
 	expr       *Expression   // lossless match logic
 	conditions []Condition   // flat view of expr for legacy consumers
@@ -46,6 +47,7 @@ func resolveDetectionEntry(name string, raw any, budgets ...*parseBudget) (*dete
 		item.isKeyword = true
 		item.expr, item.units, errs = fieldExpression("", raw, b)
 	}
+	item.incomplete = len(errs) != 0 || item.expr == nil
 	item.conditions = flattenExpression(item.expr, false, b)
 	// Keyword status describes the resolved predicate, including modifier-only
 	// mappings such as Sigma's '|all' keyword-AND example and lists of them.

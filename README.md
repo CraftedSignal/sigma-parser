@@ -246,6 +246,15 @@ false. This classification does not change its resolved Boolean expression.
 
 `ParseResult.Expression` and `SemanticQuery.Expression` carry the resolved
 Boolean groups, including OR between maps in a list and whole-group NOT.
+Check `ExpressionIncomplete` before using either tree: when true, the tree is
+partial or unavailable and consumers must reject it as an authoritative detection
+predicate. Best-effort `Expression` and flat `Conditions` remain available for
+diagnostics and compatibility. The flag propagates through collections and the
+detection results inside `File` and `FileV2`; semantic JSON uses
+`expression_incomplete`. Referenced malformed selectors, unresolved references,
+and invalid conditions set it; unused malformed selectors, warnings, and errors
+confined to aggregation do not. `Errors` must still be checked for overall rule
+validity; a false flag only describes detection-predicate completeness.
 `Conditions` and `SemanticDetection.Conditions` are legacy flat projections;
 their `LogicalOp` fields cannot reconstruct arbitrary grouping. Consumers that
 need the full detection logic should use the root expression. When grouped OR
@@ -517,7 +526,8 @@ type Condition struct {
 
 type ParseResult struct {
     Conditions     []Condition
-    Expression     *Expression     // Complete resolved Boolean logic
+    Expression     *Expression     // Resolved Boolean logic (may be partial)
+    ExpressionIncomplete bool      // Reject Expression as authoritative when true
     GroupByFields  []string          // From aggregation group-by
     ComputedFields map[string]string // Always empty for Sigma
     Commands       []string          // Aggregation functions detected
