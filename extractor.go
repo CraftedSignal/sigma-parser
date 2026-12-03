@@ -228,9 +228,14 @@ func parseDetectionCondition(raw any, budgets ...*parseBudget) (condNode, []stri
 		children := make([]condNode, 0, len(v))
 		var aggExprs []string
 		var errors []string
-		for _, item := range v {
+		for i, item := range v {
 			b.step(1)
-			node, aggExpr, errs := parseConditionExpr(b.formatValue(item), b)
+			condition, ok := item.(string)
+			if !ok {
+				errors = append(errors, b.formatError("condition list item %d must be a string, got %s", i+1, fmt.Sprintf("%T", item)))
+				continue
+			}
+			node, aggExpr, errs := parseConditionExpr(b.formatValue(condition), b)
 			errors = append(errors, errs...)
 			if node != nil {
 				children = append(children, node)
