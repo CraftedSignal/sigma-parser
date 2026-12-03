@@ -69,6 +69,59 @@ func commandLineWarnings(expression *Expression, budgets ...*parseBudget) []stri
 	return warnings
 }
 
+// singletonAllWarnings reports accepted compatibility cases that Sigma
+// specification v2.1.0 disallows: an authored one-item list with |all. The
+// authored list length matters here, so this must inspect the YAML-derived
+// detection structure before expression construction deduplicates values.
+func singletonAllWarnings(detection orderedMap, budgets ...*parseBudget) []string {
+	b := budgetFrom(budgets)
+	b.node(1)
+	var warnings []string
+	seen := map[string]bool{}
+	add := func(selection string, fields orderedMap) {
+		for _, entry := range fields {
+			b.step(1)
+			spec, errs := parseFieldSpec(entry.key, b)
+			if len(errs) != 0 || !spec.allOf {
+				continue
+			}
+			values, isList := entry.value.([]any)
+			if !isList || len(values) != 1 || values[0] == nil || isNestedValue(entry.value) || spec.validateValue(values[0]) != "" {
+				continue
+			}
+			warning := fmt.Sprintf(
+				"selection %q field %q: Sigma specification v2.1.0 disallows a single value with the all modifier; "+
+					"use multiple values or a separate selection",
+				selection, entry.key,
+			)
+			b.output(len(warning))
+			if !seen[warning] {
+				b.node(1)
+				seen[warning] = true
+				warnings = append(warnings, warning)
+			}
+		}
+	}
+	for _, entry := range detection {
+		b.step(1)
+		if entry.key == "condition" {
+			continue
+		}
+		switch value := entry.value.(type) {
+		case orderedMap:
+			add(entry.key, value)
+		case []any:
+			for _, member := range value {
+				b.step(1)
+				if fields, ok := member.(orderedMap); ok {
+					add(entry.key, fields)
+				}
+			}
+		}
+	}
+	return warnings
+}
+
 // isCommandLineField reports whether a field holds a process command line,
 // such as CommandLine, ParentCommandLine or process.command_line.
 func isCommandLineField(field string) bool {

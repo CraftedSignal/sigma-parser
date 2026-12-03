@@ -323,9 +323,14 @@ modifiers, while `all`/`neq` before `exists` remains invalid. Regex, CIDR,
 field references, `expand`, and string transformations take authored strings.
 Generic `contains`,
 `startswith`, `endswith`, and `cased` still accept numeric scalars. `all`
-requires an authored nonempty list, including a singleton list; duplicate
-removal does not change that rule. Field references reject unescaped wildcard
-patterns and resolve escaped literal `*`, `?`, and backslashes. Empty
+requires an authored nonempty list. For compatibility, a singleton list is
+still parsed, but rule and semantic results and file-level warnings (including
+standalone global filters in `FileV2`) report that the
+[Sigma specification v2.1.0](https://sigmahq.io/sigma-specification/specification/sigma-appendix-modifiers.html#generic-modifiers)
+disallows one-item values with `all`. The warning uses the authored list
+length: `[alpha, alpha]` does not trigger it even if later semantic
+normalization removes the duplicate. Field references reject unescaped
+wildcard patterns and resolve escaped literal `*`, `?`, and backslashes. Empty
 selections, empty field-value lists, and null elements in field-value lists
 produce diagnostics in `Errors`. Position modifiers (`contains`, `startswith`,
 and `endswith`) cannot follow a time modifier, whose result is numeric.
