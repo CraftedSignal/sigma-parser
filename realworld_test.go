@@ -608,7 +608,7 @@ logsource:
     product: windows
 detection:
     selection:
-        BytesSent|gt: '10000000'
+        BytesSent|gt: 10000000
     condition: selection
 `,
 		validate: func(t *testing.T, r *ParseResult) {
@@ -1707,13 +1707,13 @@ logsource:
     product: windows
 detection:
     sel_gt:
-        EventID|gt: '1000'
+        EventID|gt: 1000
     sel_gte:
-        ProcessId|gte: '500'
+        ProcessId|gte: 500
     sel_lt:
-        ThreadId|lt: '100'
+        ThreadId|lt: 100
     sel_lte:
-        Duration|lte: '50'
+        Duration|lte: 50
     condition: sel_gt and sel_gte and sel_lt and sel_lte
 `,
 		validate: func(t *testing.T, r *ParseResult) {

@@ -2,6 +2,7 @@ package sigma
 
 import (
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -255,5 +256,138 @@ func TestInvalidModifierChainsAreRejected(t *testing.T) {
 		if expr, _, errs := fieldExpression(field, value); len(errs) == 0 {
 			t.Errorf("%s: %v should be rejected, got %#v", field, value, expr)
 		}
+	}
+}
+
+func TestNumericComparatorsRequireAuthoredNumericValues(t *testing.T) {
+	for _, modifier := range []string{"lt", "lte", "gt", "gte"} {
+		t.Run(modifier, func(t *testing.T) {
+			if expr, _, errs := fieldExpression("EventID|"+modifier, "15"); expr != nil || len(errs) == 0 {
+				t.Fatalf("quoted numeric string must be rejected, expr=%#v errors=%v", expr, errs)
+			}
+			for _, value := range []any{15, int64(15), uint64(15), 15.5, true} {
+				_, _, errs := fieldExpression("EventID|"+modifier, value)
+				if (value == true) != (len(errs) != 0) {
+					t.Errorf("%s value %T(%v): errors=%v", modifier, value, value, errs)
+				}
+			}
+		})
+	}
+}
+
+func TestNumericComparatorTypeValidationKeepsOtherModifierContracts(t *testing.T) {
+	for field, value := range map[string]any{
+		"Field|neq":             "15",
+		"ProcessId|gt|fieldref": "ParentProcessId",
+		"CommandLine|expand":    "${HOME}",
+		"CommandLine|contains":  "15",
+		"LogonTime|hour":        12,
+	} {
+		if _, _, errs := fieldExpression(field, value); len(errs) != 0 {
+			t.Errorf("%s should retain its existing value contract, errors=%v", field, errs)
+		}
+	}
+	if expr, _, errs := fieldExpression("EventID|gt", []any{15, "16"}); expr != nil || len(errs) == 0 {
+		t.Fatalf("ordered comparison list with a quoted number must be rejected, expr=%#v errors=%v", expr, errs)
+	}
+	expr, _, errs := fieldExpression("EventID|gt", []any{15, 16})
+	leaves := expressionLeaves(expr)
+	if len(errs) != 0 || len(leaves) != 2 || leaves[0].Value != "15" || leaves[1].Value != "16" {
+		t.Fatalf("authored numeric list should retain order, expr=%#v leaves=%+v errors=%v", expr, leaves, errs)
+	}
+}
+
+func TestNumericComparatorAuthoredTypesSurviveYAMLParsing(t *testing.T) {
+	rule := `title: Numeric comparisons
+logsource: {category: test}
+detection:
+  selection:
+    EventID|gt: 15
+    Hex|gte: !!int 0x10
+    Float|lt: !!float '15'
+    Exponent|lte: 1.5e2
+    Large|gt: 18446744073709551616
+    AliasOne|gt: &threshold 20
+    AliasTwo|gte: *threshold
+  condition: selection
+`
+	parsed := ExtractConditions(rule)
+	if len(parsed.Errors) != 0 || len(parsed.Conditions) != 7 {
+		t.Fatalf("valid authored numeric forms should survive parsing, errors=%v conditions=%+v", parsed.Errors, parsed.Conditions)
+	}
+	for i, condition := range parsed.Conditions {
+		if condition.NumberText == "" {
+			t.Errorf("condition %d lost its numeric operand type: %+v", i, condition)
+		}
+	}
+
+	for _, value := range []string{`"15"`, `true`} {
+		invalid := `title: Invalid numeric comparison
+logsource: {category: test}
+detection:
+  selection: {EventID|gt: ` + value + `}
+  condition: selection
+`
+		parsed := ExtractConditions(invalid)
+		if len(parsed.Errors) == 0 || len(parsed.Conditions) != 0 || parsed.Expression != nil {
+			t.Errorf("invalid authored operand %s published partial semantics: %+v", value, parsed)
+		}
+		semantic := AnalyzeQuery(invalid)
+		if semantic == nil || len(semantic.Errors) == 0 || len(semantic.Conditions) != 0 {
+			t.Errorf("invalid authored operand %s lost its incomplete diagnostic or published a condition: %+v", value, semantic)
+			continue
+		}
+		for _, detection := range semantic.Detections {
+			if len(detection.Conditions) != 0 {
+				t.Errorf("invalid authored operand %s published a detection condition: %+v", value, detection)
+			}
+		}
+	}
+}
+
+func TestTimePartModifiersRequireAuthoredNumbers(t *testing.T) {
+	cases := []struct {
+		modifier string
+		number   int
+	}{
+		{"minute", 30},
+		{"hour", 12},
+		{"day", 15},
+		{"week", 20},
+		{"month", 8},
+		{"year", 2024},
+	}
+	for _, tc := range cases {
+		t.Run(tc.modifier, func(t *testing.T) {
+			field := "When|" + tc.modifier
+			if _, _, errs := fieldExpression(field, tc.number); len(errs) != 0 {
+				t.Fatalf("numeric time-part value should be valid: %v", errs)
+			}
+			for _, value := range []any{"12", true} {
+				if expr, _, errs := fieldExpression(field, value); expr != nil || len(errs) == 0 {
+					t.Errorf("authored %T time-part value must be rejected, expr=%#v errors=%v", value, expr, errs)
+				}
+			}
+
+			rule := "detection:\n  sel: {" + field + ": !!str '" + strconv.Itoa(tc.number) + "'}\n  condition: sel\n"
+			parsed := ExtractConditions(rule)
+			if len(parsed.Errors) == 0 || len(parsed.Conditions) != 0 || parsed.Expression != nil {
+				t.Errorf("explicit string tag must be rejected without extraction semantics: %+v", parsed)
+			}
+		})
+	}
+}
+
+func TestTimePartThenNumericComparisonKeepsTypedSemantics(t *testing.T) {
+	expr, _, errs := fieldExpression("When|hour|gt", 12)
+	leaves := expressionLeaves(expr)
+	if len(errs) != 0 || len(leaves) != 1 || leaves[0].Operator != ">" || leaves[0].DatePart != "hour" || leaves[0].Value != "12" {
+		t.Fatalf("hour then gt should retain its numeric comparison semantics: expr=%#v leaves=%+v errors=%v", expr, leaves, errs)
+	}
+	if expr, _, errs := fieldExpression("When|hour|gt", "12"); expr != nil || len(errs) == 0 {
+		t.Fatalf("hour then gt must reject an authored string, expr=%#v errors=%v", expr, errs)
+	}
+	if expr, _, errs := fieldExpression("When|gt|hour", 12); expr != nil || len(errs) == 0 {
+		t.Fatalf("gt then hour must retain the invalid modifier-chain diagnostic, expr=%#v errors=%v", expr, errs)
 	}
 }

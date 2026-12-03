@@ -310,6 +310,16 @@ func (spec fieldSpec) validateValue(value any) string {
 		}
 		return ""
 	}
+	// Numeric comparisons and date-part modifiers require authored YAML numbers.
+	// isNumber also accepts numeric strings, but accepting them here silently
+	// changes a Sigma string into a typed numeric operand. Field references carry
+	// a comparison operator too, but their string names the other field.
+	if spec.datePart != "" && !isAuthoredNumber(value) {
+		return spec.datePart + " needs a numeric operand"
+	}
+	if spec.compare != "" && spec.kind != kindFieldRef && !isAuthoredNumber(value) {
+		return fmt.Sprintf("%s comparison needs a number, got %q", spec.compare, formatScalar(value))
+	}
 	if limits, bounded := datePartRanges[spec.datePart]; bounded {
 		if !isNumber(value) {
 			return spec.datePart + " needs a numeric operand"
@@ -736,6 +746,16 @@ func isNumber(value any) bool {
 	case string:
 		number, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
 		return err == nil && !math.IsInf(number, 0) && !math.IsNaN(number)
+	}
+	return false
+}
+
+func isAuthoredNumber(value any) bool {
+	switch value.(type) {
+	case numberScalar, int, int8, int16, int32, int64,
+		uint, uint8, uint16, uint32, uint64, uintptr,
+		float32, float64, *big.Int:
+		return true
 	}
 	return false
 }
