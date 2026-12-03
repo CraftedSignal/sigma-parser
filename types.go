@@ -60,6 +60,7 @@ type ParseResult struct {
 	ID        string     // Rule id
 	Name      string     // Rule name, by which correlations may reference the rule
 	Tags      []string   // MITRE ATT&CK tags and other tags
+	Scope     []string   // Intended applicability scopes for the rule
 	Timeframe string     // Detection timeframe, e.g. "5m"
 }
 

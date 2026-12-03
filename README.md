@@ -127,6 +127,7 @@ authored; the parser does not fully validate duration syntax.
 | Timeframe | Supported |
 | LogSource metadata | Supported |
 | Tags (MITRE ATT&CK) | Supported |
+| Rule scope | Preserved as an optional list of strings |
 | Multiple condition strings | Supported |
 | Rule collections (action global/reset/repeat) | Supported; `ExtractFile` returns each rule |
 | Correlation rules, v2.1.0 (all types, aliases, chaining) | Supported with the field-list boundary below; `ExtractFile` resolves references by name or id within the file |
@@ -136,6 +137,10 @@ Collection `global` attributes apply to detection documents. Authored
 `correlation` and `filter` documents retain their own metadata and do not replace
 the detection document used by a following `repeat`. This follows the pinned
 [pySigma collection dispatcher](https://github.com/SigmaHQ/pySigma/blob/2b8f7ede906e3037c98c8b2e4b850c5a98d900a3/sigma/collection.py#L202).
+The optional [rule scope](https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md#scope)
+is returned in `Scope` on extraction and semantic results. It must be a list of
+strings with at least two Unicode characters per entry; the parser preserves
+the values without interpreting how to apply them.
 The legacy collection specification predates these meta rules and describes
 globals as applying to all following rule documents; their interaction is
 ambiguous in that wording. Earlier versions of this parser merged globals into
@@ -521,6 +526,7 @@ type ParseResult struct {
     Status         string            // experimental, test, stable
     Title          string
     Tags           []string          // MITRE ATT&CK tags
+    Scope          []string          // Intended applicability scopes
 }
 ```
 

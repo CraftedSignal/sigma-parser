@@ -228,6 +228,7 @@ func (b *parseBudget) ruleOutput(rule *ParseResult) {
 	b.step(1)
 	b.output(len(rule.Title) + len(rule.ID) + len(rule.Name) + len(rule.Level) + len(rule.Status) + len(rule.Timeframe))
 	b.stringsOutput(rule.Tags)
+	b.stringsOutput(rule.Scope)
 	b.stringsOutput(rule.GroupByFields)
 	b.stringsOutput(rule.Commands)
 	b.stringsOutput(rule.Errors)
