@@ -163,6 +163,7 @@ func extractRule(rule *sigmaRule, budgets ...*parseBudget) *ParseResult {
 	result.Expression = buildExpression(ast, items, b)
 	result.Errors = append(result.Errors, validateExpression(result.Expression, b)...)
 	result.Warnings = commandLineWarnings(result.Expression, b)
+	result.Warnings = append(result.Warnings, singletonAllWarnings(rule.Detection, b)...)
 
 	// Phase 4: Evaluate AST → conditions
 	conditions := evaluateAST(ast, items, false, b)

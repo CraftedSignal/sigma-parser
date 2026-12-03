@@ -118,7 +118,17 @@ func fileToV2(f *File, b *parseBudget) *FileV2 {
 	out := &FileV2{Rules: f.Rules, Errors: f.Errors, Warnings: f.Warnings}
 	if len(b.globalFilterWarnings) > 0 {
 		b.stringsOutput(b.globalFilterWarnings)
-		out.Warnings = append(out.Warnings, b.globalFilterWarnings...)
+		b.node(len(out.Warnings) + len(b.globalFilterWarnings))
+		seen := make(map[string]bool, len(out.Warnings)+len(b.globalFilterWarnings))
+		for _, warning := range out.Warnings {
+			seen[warning] = true
+		}
+		for _, warning := range b.globalFilterWarnings {
+			if !seen[warning] {
+				seen[warning] = true
+				out.Warnings = append(out.Warnings, warning)
+			}
+		}
 	}
 	if len(b.globalFilters) > 0 {
 		b.node(len(b.globalFilters))

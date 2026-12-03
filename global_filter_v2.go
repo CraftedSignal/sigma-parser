@@ -274,6 +274,13 @@ func parseGlobalFilterV2(document orderedMap, b *parseBudget) (*GlobalFilterV2, 
 		b.output(len(warning))
 		b.globalFilterWarnings = append(b.globalFilterWarnings, warning)
 	}
+	for _, warning := range singletonAllWarnings(body, b) {
+		warning = fmt.Sprintf("global filter %q: %s", out.Title, warning)
+		b.step(1)
+		b.node(1)
+		b.output(len(warning))
+		b.globalFilterWarnings = append(b.globalFilterWarnings, warning)
+	}
 	return out, nil
 }
 
