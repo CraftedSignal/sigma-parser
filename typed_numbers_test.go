@@ -166,7 +166,6 @@ func TestTypedNumberSourceFormsAndModifierRoles(t *testing.T) {
 		{"x: 1.25e-2", "125e-4", "0.0125", "=", "", false},
 		{"x: !!float 1e1000000", "1e1000000", "1e1000000", "=", "", false},
 		{"x|gt: 42", "42", "42", ">", "", false},
-		{"x|gt: '42'", "", "42", ">", "", false},
 		{"x|hour: 5", "5", "5", "=", "", false},
 		{"x|contains: 42", "", "42", "contains", "", false},
 		{"x|base64: '42'", "", "NDI=", "=", "", false},
@@ -190,7 +189,7 @@ func TestTypedNumberSourceFormsAndModifierRoles(t *testing.T) {
 			}
 		})
 	}
-	for _, entry := range []string{"x|base64: 42", "x|fieldref: 42", "x|exists: 42", "x|re: 42", "x|expand: 42", "x|gt: true", "x|gt: null"} {
+	for _, entry := range []string{"x|base64: 42", "x|fieldref: 42", "x|exists: 42", "x|re: 42", "x|expand: 42", "x|gt: '42'", "x|gt: true", "x|gt: null"} {
 		p := ExtractConditions("detection:\n  sel: {" + entry + "}\n  condition: sel\n")
 		if len(p.Errors) == 0 {
 			t.Errorf("accepted invalid modifier role %s: %+v", entry, p)

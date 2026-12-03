@@ -15,7 +15,7 @@ func TestDatePartOperandRanges(t *testing.T) {
 	}{
 		{"minute", 0, 59}, {"hour", 0, 23}, {"day", 1, 31}, {"week", 1, 52}, {"month", 1, 12},
 	} {
-		for _, value := range []string{fmt.Sprint(part.min), fmt.Sprint(part.max), fmt.Sprintf("'%d'", part.max), fmt.Sprintf("%de0", part.max)} {
+		for _, value := range []string{fmt.Sprint(part.min), fmt.Sprint(part.max), fmt.Sprintf("%de0", part.max)} {
 			t.Run(part.name+"/valid/"+value, func(t *testing.T) {
 				rule := modifierRule("  sel: {Timestamp|"+part.name+": "+value+"}\n", "sel")
 				parsed, semantic := ExtractConditions(rule), AnalyzeQuery(rule)
