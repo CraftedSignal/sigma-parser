@@ -36,6 +36,9 @@ func TestExpressionIncompleteProvenance(t *testing.T) {
 		{"bad aggregation characters", "  sel: {Field: value}\n", "sel | @", false},
 		{"warning", "  sel: {CommandLine: '-dump'}\n", "sel", false},
 		{"aggregation only", "  sel: {Field: value}\n", "sel | nonsense() > 2", false},
+		{"nested condition list", "  sel: {Field: value}\n  other: {Other: value}\n", "[sel, [other]]", true},
+		{"deeply nested condition list", "  sel: {Field: value}\n  other: {Other: value}\n", "[sel, [[other]]]", true},
+		{"nested condition list only", "  other: {Other: value}\n", "[[other]]", true},
 		{"condition list", "  sel: {Field: value}\n", "[sel, 4]", true},
 		{"empty list member", "  sel: {Field: value}\n", "[sel, '']", true},
 	} {

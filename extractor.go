@@ -283,7 +283,10 @@ func conditionPredicateIncomplete(raw any, b *parseBudget) bool {
 			return true
 		}
 		for _, member := range v {
-			if conditionPredicateIncomplete(member, b) {
+			// Condition lists accept strings only; nested lists are rejected by
+			// parseDetectionCondition even if every nested value is a string.
+			condition, ok := member.(string)
+			if !ok || conditionPredicateIncomplete(condition, b) {
 				return true
 			}
 		}
