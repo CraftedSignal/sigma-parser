@@ -39,6 +39,9 @@ detection:
 	if result == nil {
 		t.Fatal("nil result")
 	}
+	if err := robustnessRecoveryError(yaml, result.Errors); err != nil {
+		t.Fatal(err)
+	}
 	if len(result.Conditions) == 0 {
 		t.Error("expected conditions from deeply nested expression")
 	}
@@ -65,6 +68,9 @@ detection:
 	if result == nil {
 		t.Fatal("nil result")
 	}
+	if err := robustnessRecoveryError(yaml, result.Errors); err != nil {
+		t.Fatal(err)
+	}
 	if len(result.Conditions) == 0 {
 		t.Error("expected conditions from 1 of them with 50 items")
 	}
@@ -89,6 +95,9 @@ detection:
 	result := ExtractConditions(yaml)
 	if result == nil {
 		t.Fatal("nil result")
+	}
+	if err := robustnessRecoveryError(yaml, result.Errors); err != nil {
+		t.Fatal(err)
 	}
 	if len(result.Conditions) == 0 {
 		t.Error("expected conditions")
@@ -151,7 +160,10 @@ detection:
 		if result == nil {
 			t.Fatalf("rule %d: nil result", i)
 		}
-		// No panics is the main test
+		if err := robustnessRecoveryError(yaml, result.Errors); err != nil {
+			t.Fatal(err)
+		}
+		// Escaping and exposed recovered panics must both fail.
 	}
 }
 
@@ -175,6 +187,9 @@ detection:
 	result := ExtractConditions(yaml)
 	if result == nil {
 		t.Fatal("nil result")
+	}
+	if err := robustnessRecoveryError(yaml, result.Errors); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -203,6 +218,9 @@ detection:
 		if result == nil {
 			t.Fatalf("modifier %s: nil result", mod)
 		}
-		// No panics is the key check
+		if err := robustnessRecoveryError(yaml, result.Errors); err != nil {
+			t.Fatal(err)
+		}
+		// Escaping and exposed recovered panics must both fail.
 	}
 }

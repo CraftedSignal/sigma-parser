@@ -32,7 +32,9 @@
     ".github/scripts/check-pysigma-result.py": "8f420cf8e741c4cda3d3e01cab50d9cd38bc438e9b04059cc9d7f3bbbe79a1f3",
     "correlation.go": "435bda3dc56e112e63e5351616e37428af40f7651a18816ea6e6ecbc21e68fa6",
     "correlation_name_identity_test.go": "6f9ca6bacb1ee1ca0be499a3dc68c7577c8fae6988dea3fdfe651f8bc38417dd",
-    "docs/FUZZING.md": "c93cbd58d844e72a1da3494f4cb98d9bb1c954e44f86d9dd4359554c5c6dd21c"
+    "docs/FUZZING.md": "c93cbd58d844e72a1da3494f4cb98d9bb1c954e44f86d9dd4359554c5c6dd21c",
+    "robustness_recovery_test.go": "dc2433bc1430161d37e45bbcdf3aa32ac378c64018f9a9f0ed47b398c05773a9",
+    "stress_test.go": "c535866f483596453e3843241a2c49471ba792b063bb34dedf76220ae4a740c3"
   },
   "capabilities": [
     {
@@ -286,6 +288,21 @@
           "path": "modifier_result_type_differential_test.go",
           "symbol": "TestPySigmaModifierResultTypeDifferential",
           "what_it_asserts": "135 independently authored full-rule acceptance/diagnostic-class controls use pinned pySigma2.1.1; intentional parser extensions have distinct labeled reference and Go expectations."
+        },
+        {
+          "path": "robustness_recovery_test.go",
+          "symbol": "TestRobustnessRecoveredParserPanic",
+          "what_it_asserts": "The ordinary robustness return-error checker rejects actual existing injected recovery, including after an ordinary diagnostic, preserving the complete exact input and original diagnostic."
+        },
+        {
+          "path": "robustness_recovery_test.go",
+          "symbol": "TestRobustnessAllowsExpectedDiagnostics",
+          "what_it_asserts": "Ordinary syntax, canceled and input-limit errors remain accepted; a valid quoted reserved-prefix literal and a diagnostic merely echoing the prefix do not fail robustness checks."
+        },
+        {
+          "path": "stress_test.go",
+          "symbol": "TestStress_RandomRules",
+          "what_it_asserts": "All existing stress extraction paths, including 100 fixed-seed random rules and 19 modifiers, reject exposed reserved recovery diagnostics while retaining nil guards and shape assertions."
         }
       ],
       "evidence_strength": [
