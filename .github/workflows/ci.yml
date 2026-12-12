@@ -2,8 +2,6 @@ name: CI
 
 on:
   workflow_call:
-  push:
-    branches: [main]
   pull_request:
   schedule:
     - cron: '0 6 * * 1'
@@ -51,3 +49,24 @@ jobs:
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@v1.6.0
           govulncheck ./...
+
+  sigmahq:
+    uses: ./.github/workflows/sigmahq-conformance.yml
+    permissions:
+      contents: read
+
+  parser-conformance:
+    name: parser-conformance
+    needs: [checks, sigmahq]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    steps:
+      - name: Require Go checks and SigmaHQ oracle
+        env:
+          GO_RESULT: ${{ needs.checks.result }}
+          SIGMAHQ_RESULT: ${{ needs.sigmahq.result }}
+        run: |
+          test "$GO_RESULT" = success && test "$SIGMAHQ_RESULT" = success

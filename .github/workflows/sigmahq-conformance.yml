@@ -2,9 +2,6 @@ name: SigmaHQ conformance
 
 on:
   workflow_call:
-  push:
-    branches: [main]
-  pull_request:
   schedule:
     - cron: "17 4 * * *"
   workflow_dispatch:
@@ -17,7 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  parser-conformance:
+  oracle:
+    name: SigmaHQ oracle
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

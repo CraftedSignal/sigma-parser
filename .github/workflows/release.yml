@@ -13,19 +13,13 @@ concurrency:
 
 jobs:
   validate-checks:
-    name: Validate Go checks
+    name: Validate combined CI
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
 
-  validate-conformance:
-    name: Validate SigmaHQ conformance
-    uses: ./.github/workflows/sigmahq-conformance.yml
-    permissions:
-      contents: read
-
   release:
-    needs: [validate-checks, validate-conformance]
+    needs: [validate-checks]
     if: ${{ !contains(github.event.head_commit.message, '[defer release]') }}
     name: release
     runs-on: ubuntu-latest
