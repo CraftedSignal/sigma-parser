@@ -8,6 +8,14 @@ release checks are unchanged.
 
 Targets: `FuzzSigmaParser`.
 
+The target passes each input to `ExtractConditions`, `ExtractFile` and
+`ExtractFileV2`. It rejects unexpected recovered internal panics in each API's
+error channel while allowing ordinary syntax and resource-limit diagnostics.
+Multidocument seeds exercise direct correlation-reference resolution, including
+name collisions and repeated target identities. This is robustness coverage;
+the finite identity tests establish the naming expectations. The target does
+not compare execution semantics or exercise the context API variants.
+
 Go 1.26.12 includes the fix for the fuzz coordinator race that could report a
 false `context deadline exceeded` when `-fuzztime` expires
 ([Go issue #75804](https://github.com/golang/go/issues/75804)).

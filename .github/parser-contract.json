@@ -5,7 +5,7 @@
     "go.mod"
   ],
   "evidence_files": {
-    "README.md": "f157d6754d3fd9b24be76a1ddf4cfcdd0a76801635e615323fc4993124159c16",
+    "README.md": "378a2394f810a84cb7755139ef749d97543b82838d762e9d6151d4a06f79f0b1",
     "boolean_semantics_test.go": "32f8b5efce61ea76f5e92d418180d597f95bcebc9a025d5e41f2127050c0ff4c",
     "resource_limits_test.go": "04599c8d09acedb03991b19492eb2116824544528e53ab37a65fad3542e737a0",
     "condition_structural_differential_test.go": "bb96469f2bc80e26db2ed000ccdcdac36e0d5e1e81b92e4ed8ca0a522593586e",
@@ -21,15 +21,18 @@
     "global_filter_v2_test.go": "add22b6ee23b6038f838a7d6febce859db2fdba22274fe25854390b75519cf5f",
     "global_filter_truth_oracle_test.go": "793769384f74c6419400b62f50eeb0ae2ef67133678daa30650abe5bb9d6d153",
     "expression_incomplete_test.go": "f4ea288bb199a474d88efeee2672086f2ae4702d7c7794cb96651058b3e1527a",
-    "fuzz_failure_test.go": "d515bed676f5abae90ba37df4444c9b4af448fcadb0078b0aefcb00046850b01",
-    "fuzz_test.go": "650e57bedeb434629c793f16c3d197b0ecbac8d752d2abfe62af328a4561b626",
+    "fuzz_failure_test.go": "41a94a5f2dbda3a21ca2e710b00b8e4375f503c7137974a1b9344f0fdaaf1df5",
+    "fuzz_test.go": "f8e0801ff10cae45e95d257d51eafd8d14f66c5fe78b60ef6c5fb0760a252c4d",
     "docs/superpowers/specs/2026-12-12-modifier-result-types.md": "3088f672de6ed9928a565eac217d5acfd2b65bbe4ece7af0cf040cec0be7d40c",
     "modifier_result_types_test.go": "bf53e4de91f01b2bb3aebb761630b9fd6e215302cbce1d0ae8852e67f54d935d",
     "modifier_result_type_api_test.go": "cccb8e6508b58acce705c91ea646ca6bc2e9368207c8c0136c0301a866654383",
     "modifier_result_type_differential_test.go": "04104b265dd0e73f3be45a1844eb571ada354be6d3eb42f64d22d56f14ae04e6",
     "testdata/differential/modifier_result_types.json": "aeb99159838fe8974e09735d49050b8675a6d394a2e7eb6fda37cf435d01a8cf",
     "testdata/differential/pysigma_reference.py": "d17025fc17a9170fb2e24b64d6e7eea9639a1054e4f06598f5aa34b3ab22b1fa",
-    ".github/scripts/check-pysigma-result.py": "8f420cf8e741c4cda3d3e01cab50d9cd38bc438e9b04059cc9d7f3bbbe79a1f3"
+    ".github/scripts/check-pysigma-result.py": "8f420cf8e741c4cda3d3e01cab50d9cd38bc438e9b04059cc9d7f3bbbe79a1f3",
+    "correlation.go": "435bda3dc56e112e63e5351616e37428af40f7651a18816ea6e6ecbc21e68fa6",
+    "correlation_name_identity_test.go": "6f9ca6bacb1ee1ca0be499a3dc68c7577c8fae6988dea3fdfe651f8bc38417dd",
+    "docs/FUZZING.md": "c93cbd58d844e72a1da3494f4cb98d9bb1c954e44f86d9dd4359554c5c6dd21c"
   },
   "capabilities": [
     {
@@ -66,21 +69,53 @@
     },
     {
       "id": "sigma.correlation-aggregation",
-      "contract": "Aggregation and correlation metadata are supported, with V2 preserving multifield value_count and integer percentile options without executing correlation semantics.",
+      "contract": "Aggregation and correlation metadata are supported, with V2 preserving multifield value_count and integer percentile options without executing correlation semantics. Explicit names uniquely identify distinct directly referenced target identities per correlation, independent of aliases or ID-authored references; repeated target occurrences retain identity and multiplicity.",
       "declared_status": "partial",
-      "doc_ref": "README.md:80-110; README.md:125-133; README.md:157-201",
+      "doc_ref": "README.md:157-212",
       "evidence": [
         {
           "path": "resource_limits_test.go",
           "symbol": "TestResourceCorrelationOutputAndRepeatedReferences",
           "what_it_asserts": "Shared correlation references yield one detection rule during discovery while serialized reference occurrences consume cumulative condition budget atomically."
+        },
+        {
+          "path": "correlation_name_identity_test.go",
+          "symbol": "TestCorrelationExplicitNameIdentityAcrossAPIs",
+          "what_it_asserts": "Twenty-five independently expected identity/alias cases across four file APIs and typed JSON diagnose distinct direct targets sharing an explicit name with or without aliases, while preserving repeated IDs, ID/name references, unused duplicate names and unrelated successful outputs."
+        },
+        {
+          "path": "correlation_name_identity_test.go",
+          "symbol": "TestCorrelationExplicitNameScopeAndCase",
+          "what_it_asserts": "Direct-target scope excludes transitive-only duplicates; case-sensitive and unnamed-target controls retain valid references while wrong-case aliases fail atomically."
+        },
+        {
+          "path": "correlation_name_identity_test.go",
+          "symbol": "TestCorrelationExplicitNameDiagnosticsOrderedOnce",
+          "what_it_asserts": "Multiple collided names produce one sorted diagnostic each before existing sorted missing-alias diagnostics, with no projected file outputs."
+        },
+        {
+          "path": "correlation_name_identity_test.go",
+          "symbol": "TestCorrelationRepeatedReferencesRetainTargetIdentity",
+          "what_it_asserts": "Repeated ID and mixed ID/name references preserve two occurrences sharing the same detection/correlation target pointer across all four file APIs."
+        },
+        {
+          "path": "correlation_name_identity_test.go",
+          "symbol": "TestCorrelationExplicitNameIndexResourceFailuresAreAtomic",
+          "what_it_asserts": "Resolver index storage/diagnostic-output exhaustion returns no prepared file outputs. A work limit with headroom for the initial key index stops after some but not all of 256 direct references have linked, demonstrating bounded reference/name-index work without exact counter assertions."
+        },
+        {
+          "path": "correlation_name_identity_test.go",
+          "symbol": "TestCorrelationExplicitNamePublicPreCancellationIsAtomic",
+          "what_it_asserts": "Pre-canceled legacy and V2 context file APIs return cancellation diagnostics without partial outputs; this does not establish asynchronous cancellation during name indexing."
         }
       ],
       "evidence_strength": [
+        "semantic",
         "shape",
+        "syntax",
         "robustness"
       ],
-      "remaining_gap": "Inspected tests do not establish count, near, value_count tuple interpretation, percentile calculation or temporal execution; README expressly leaves execution and percentile range validation downstream."
+      "remaining_gap": "Finite naming and target-identity expectations establish this bounded reference-binding domain; they do not establish count, near, value_count tuple interpretation, percentile calculation or temporal execution. README leaves execution and percentile range validation downstream."
     },
     {
       "id": "sigma.transforms-global-filters",
@@ -235,17 +270,17 @@
         {
           "path": "fuzz_failure_test.go",
           "symbol": "TestFuzzRecoveredParserPanicDetection",
-          "what_it_asserts": "The diagnostic predicate used by the existing parser fuzz callback rejects actual injected public panic recovery, including a panic diagnostic after another error."
+          "what_it_asserts": "The reserved-panic diagnostic detector rejects injected public recovery in detection, legacy file and V2 file APIs, including panic diagnostics after another error."
         },
         {
           "path": "fuzz_failure_test.go",
           "symbol": "TestFuzzAllowsExpectedDiagnostics",
-          "what_it_asserts": "Malformed input, canceled requests and input limits remain ordinary fuzz outcomes; diagnostic text that merely echoes the panic prefix is allowed."
+          "what_it_asserts": "Malformed input, canceled requests and input limits in detection/legacy file/V2 file APIs remain ordinary fuzz outcomes; diagnostic text that merely echoes the panic prefix is allowed."
         },
         {
           "path": "fuzz_test.go",
           "symbol": "FuzzSigmaParser",
-          "what_it_asserts": "Arbitrary-input mutation fails on unexpected public panic-recovery diagnostics instead of accepting any non-nil result."
+          "what_it_asserts": "The existing native target runs arbitrary input through ExtractConditions, ExtractFile and ExtractFileV2 and rejects unexpected recovered parser panics in each channel. Multidocument seeds reach reference resolution; mutation does not prove correlation semantics."
         },
         {
           "path": "modifier_result_type_differential_test.go",
