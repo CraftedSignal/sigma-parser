@@ -563,7 +563,7 @@ func correlationStringValues(entry mapEntry, budgets ...*parseBudget) ([]string,
 }
 
 // resolveReferences links each correlation to the rules and correlations it
-// references by name or id, and checks aliases and reference cycles.
+// references by name or id, and checks explicit names, aliases and cycles.
 func resolveReferences(nodes []*fileNode, budgets ...*parseBudget) []string {
 	b := budgetFrom(budgets)
 	var errs []string
@@ -582,6 +582,9 @@ func resolveReferences(nodes []*fileNode, budgets ...*parseBudget) []string {
 		if c == nil {
 			continue
 		}
+		// Name uniqueness is local to distinct direct targets, not authored
+		// reference occurrences. A nil value marks a name shared by targets.
+		byName := map[string]*fileNode{}
 		for _, ref := range n.refs {
 			b.step(1)
 			b.node(1)
@@ -596,19 +599,44 @@ func resolveReferences(nodes []*fileNode, budgets ...*parseBudget) []string {
 			}
 			target := targets[0]
 			c.Rules = append(c.Rules, CorrelationRule{Name: target.key(), Rule: target.rule, Correlation: target.correlation})
+			b.step(1)
+			name := ""
+			if target.rule != nil {
+				name = target.rule.Name
+			} else {
+				name = target.correlation.Name
+			}
+			if name != "" {
+				if previous, exists := byName[name]; !exists {
+					b.node(1)
+					byName[name] = target
+				} else if previous != target {
+					byName[name] = nil
+				}
+			}
+		}
+		var ambiguousNames []string
+		for name, target := range byName {
+			b.step(1)
+			if target == nil {
+				b.node(1)
+				ambiguousNames = append(ambiguousNames, name)
+			}
+		}
+		slices.SortFunc(ambiguousNames, func(a, c string) int {
+			b.step(1)
+			return strings.Compare(a, c)
+		})
+		for _, name := range ambiguousNames {
+			b.step(1)
+			errs = append(errs, b.formatError("correlation %q: rule name %q identifies more than one referenced rule", n.key(), name))
 		}
 		var aliasErrs []string
 		for alias, fields := range c.Aliases {
 			for rule := range fields {
-				b.step(len(c.Rules) + 1)
-				if !slices.ContainsFunc(c.Rules, func(r CorrelationRule) bool {
-					// Alias keys identify explicit rule names, never the ID/title
-					// fallback used to label correlation references.
-					if r.Rule != nil {
-						return r.Rule.Name != "" && r.Rule.Name == rule
-					}
-					return r.Correlation != nil && r.Correlation.Name != "" && r.Correlation.Name == rule
-				}) {
+				b.step(1)
+				// Only explicit names are indexed, never ID/title fallbacks.
+				if _, exists := byName[rule]; !exists {
 					aliasErrs = append(aliasErrs, b.formatError("correlation %q: alias %q maps rule %q, which the correlation does not reference", n.key(), alias, rule))
 				}
 			}

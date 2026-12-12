@@ -9,6 +9,13 @@ func FuzzSigmaParser(f *testing.F) {
 	f.Add(modifierRule("  sel: {Timestamp|hour|cased: 12}\n", "sel"))
 	f.Add(modifierRule("  sel: {Timestamp|cased|gt: 12}\n", "sel"))
 	f.Add(modifierRule("  sel: {Timestamp|hour|gte: 12}\n", "sel"))
+	// Exercise direct reference resolution through the file APIs as well as
+	// detection parsing. These seeds do not assert backend correlation semantics.
+	base := correlationIdentityDetection("a", "a-id", "same") + "---\n" +
+		correlationIdentityDetection("b", "b-id", "same") + "---\n"
+	f.Add(base + correlationIdentityOuter("a-id, b-id", "same: SourceIp"))
+	f.Add(base + correlationIdentityOuter("a-id, b-id", ""))
+	f.Add(base + correlationIdentityOuter("a-id, a-id", "same: SourceIp"))
 	// Seed corpus with various Sigma rule structures
 	seeds := []string{
 		// Minimal valid rule
@@ -203,6 +210,20 @@ detection:
 		}
 		if hasRecoveredParserPanic(result.Errors) {
 			t.Fatalf("unexpected recovered parser panic: %v", result.Errors)
+		}
+		file := ExtractFile(data)
+		if file == nil {
+			t.Fatal("ExtractFile returned nil")
+		}
+		if hasRecoveredParserPanic(file.Errors) {
+			t.Fatalf("unexpected recovered file parser panic: %v", file.Errors)
+		}
+		fileV2 := ExtractFileV2(data)
+		if fileV2 == nil {
+			t.Fatal("ExtractFileV2 returned nil")
+		}
+		if hasRecoveredParserPanic(fileV2.Errors) {
+			t.Fatalf("unexpected recovered V2 file parser panic: %v", fileV2.Errors)
 		}
 		// ComputedFields map should never be nil
 		if result.ComputedFields == nil {

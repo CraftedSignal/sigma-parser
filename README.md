@@ -154,6 +154,16 @@ and legacy `timeframe` are control keys; `Condition` and `Timeframe` are ordinar
 selectors, including in `all of them` and YAML merges. Differently cased names
 remain distinct, while identical repeated YAML keys are rejected.
 
+Correlation rule references may use IDs or explicit names. Within each
+correlation, distinct directly referenced targets must have unique nonempty
+explicit names, including when references use IDs and no aliases are declared.
+Repeated references to the same target preserve their order and multiplicity;
+unused documents and transitive targets do not create a local name collision.
+Names are case-sensitive. Alias keys require explicit target names, while their
+event field names need not occur in detection predicates. Name collisions and
+invalid aliases return file-level `Errors` with no `Rules` or `Correlations` in
+both legacy and V2 file APIs. These checks do not execute correlations.
+
 For correlation `value_count`, `condition.field: [User]` has the same field
 identity as scalar `User`. The existing `ExtractFile` and `ExtractFileContext`
 reject multi-field lists with `Errors` and no `Rules` or `Correlations`, so
