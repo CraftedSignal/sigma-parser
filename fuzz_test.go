@@ -5,6 +5,10 @@ import (
 )
 
 func FuzzSigmaParser(f *testing.F) {
+	// Invalid result-role compositions remain ordinary diagnostic outcomes.
+	f.Add(modifierRule("  sel: {Timestamp|hour|cased: 12}\n", "sel"))
+	f.Add(modifierRule("  sel: {Timestamp|cased|gt: 12}\n", "sel"))
+	f.Add(modifierRule("  sel: {Timestamp|hour|gte: 12}\n", "sel"))
 	// Seed corpus with various Sigma rule structures
 	seeds := []string{
 		// Minimal valid rule

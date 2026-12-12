@@ -5,13 +5,13 @@
     "go.mod"
   ],
   "evidence_files": {
-    "README.md": "5564b56104821a32d774617651b70aef98178619582fd97e5c0ba7c223603ed9",
+    "README.md": "f157d6754d3fd9b24be76a1ddf4cfcdd0a76801635e615323fc4993124159c16",
     "boolean_semantics_test.go": "32f8b5efce61ea76f5e92d418180d597f95bcebc9a025d5e41f2127050c0ff4c",
     "resource_limits_test.go": "04599c8d09acedb03991b19492eb2116824544528e53ab37a65fad3542e737a0",
     "condition_structural_differential_test.go": "bb96469f2bc80e26db2ed000ccdcdac36e0d5e1e81b92e4ed8ca0a522593586e",
     "flat_projection_grouping_test.go": "e8380f8f45351ea990b00e20e8ce2a9e5335755fc9219a696c94fc1df22d7b1a",
     ".github/workflows/ci.yml": "87dd49d240b4cd4a4abf4d38c6b291448ac23e4d419ba0335bc4ae0d3f85d13e",
-    ".github/workflows/sigmahq-conformance.yml": "8e9db19c238864e48594e158fdd2f7e56c983529f84e322ffb3c3f56e81e3c31",
+    ".github/workflows/sigmahq-conformance.yml": "03274bbeae6a439a5df6ec3aea5b286c81935daea70664c8a7404e3264429efe",
     ".github/workflows/release.yml": "67a5a552e6dee6de13aaecaa27b2a7f94135acfcf84d32491305e99a417b11ad",
     ".github/workflows/fuzz.yml": "dd0a0c2b93c002887831f0124cb014d59a53c8e82719b4c70b5cb14f2765b29e",
     "modifiers_test.go": "e74f615a7b40c575542c9dfa124b52f6384741b50b3e65dd3848d607e1e27270",
@@ -22,7 +22,14 @@
     "global_filter_truth_oracle_test.go": "793769384f74c6419400b62f50eeb0ae2ef67133678daa30650abe5bb9d6d153",
     "expression_incomplete_test.go": "f4ea288bb199a474d88efeee2672086f2ae4702d7c7794cb96651058b3e1527a",
     "fuzz_failure_test.go": "d515bed676f5abae90ba37df4444c9b4af448fcadb0078b0aefcb00046850b01",
-    "fuzz_test.go": "86ef99fc44bdcc802f87ea7a73293d4dafe6200c796f77e9abbc91a5ba597556"
+    "fuzz_test.go": "650e57bedeb434629c793f16c3d197b0ecbac8d752d2abfe62af328a4561b626",
+    "docs/superpowers/specs/2026-12-12-modifier-result-types.md": "3088f672de6ed9928a565eac217d5acfd2b65bbe4ece7af0cf040cec0be7d40c",
+    "modifier_result_types_test.go": "bf53e4de91f01b2bb3aebb761630b9fd6e215302cbce1d0ae8852e67f54d935d",
+    "modifier_result_type_api_test.go": "cccb8e6508b58acce705c91ea646ca6bc2e9368207c8c0136c0301a866654383",
+    "modifier_result_type_differential_test.go": "04104b265dd0e73f3be45a1844eb571ada354be6d3eb42f64d22d56f14ae04e6",
+    "testdata/differential/modifier_result_types.json": "aeb99159838fe8974e09735d49050b8675a6d394a2e7eb6fda37cf435d01a8cf",
+    "testdata/differential/pysigma_reference.py": "d17025fc17a9170fb2e24b64d6e7eea9639a1054e4f06598f5aa34b3ab22b1fa",
+    ".github/scripts/check-pysigma-result.py": "8f420cf8e741c4cda3d3e01cab50d9cd38bc438e9b04059cc9d7f3bbbe79a1f3"
   },
   "capabilities": [
     {
@@ -79,7 +86,7 @@
       "id": "sigma.transforms-global-filters",
       "contract": "Ordered named-field transformations and placeholder inputs retain their declared operands and incompatibility diagnostics, while V2 global filters remain unapplied and require downstream conversion policies.",
       "declared_status": "partial",
-      "doc_ref": "README.md:203-239; README.md:341-382; README.md:384-466",
+      "doc_ref": "README.md:203-239; README.md:341-382; README.md:384-466; docs/superpowers/specs/2026-12-12-modifier-result-types.md",
       "evidence": [
         {
           "path": "boolean_semantics_test.go",
@@ -120,6 +127,21 @@
           "path": "global_filter_truth_oracle_test.go",
           "symbol": "TestGlobalFilterConditionTruthTables",
           "what_it_asserts": "Independent truth functions check six filter conditions across eight assignments, three placements, both file APIs and JSON; filter application is excluded."
+        },
+        {
+          "path": "modifier_result_types_test.go",
+          "symbol": "TestNumericModifierCaseOrders",
+          "what_it_asserts": "Finite authored cases reject active case constraints across six time parts and four comparison roles, both orders and list/negation interleavings."
+        },
+        {
+          "path": "modifier_result_types_test.go",
+          "symbol": "TestComparedFieldReferenceRejectsCaseConstraints",
+          "what_it_asserts": "Compared field references retain numeric-result classification and reject case constraints in both authored orders."
+        },
+        {
+          "path": "modifier_result_type_api_test.go",
+          "symbol": "TestModifierResultRolesAcrossAPIsAndJSON",
+          "what_it_asserts": "Eight APIs and typed JSON withhold authoritative invalid expressions and preserve explicit numeric/time/Boolean/string/fieldref extension controls."
         }
       ],
       "evidence_strength": [
@@ -224,6 +246,11 @@
           "path": "fuzz_test.go",
           "symbol": "FuzzSigmaParser",
           "what_it_asserts": "Arbitrary-input mutation fails on unexpected public panic-recovery diagnostics instead of accepting any non-nil result."
+        },
+        {
+          "path": "modifier_result_type_differential_test.go",
+          "symbol": "TestPySigmaModifierResultTypeDifferential",
+          "what_it_asserts": "135 independently authored full-rule acceptance/diagnostic-class controls use pinned pySigma2.1.1; intentional parser extensions have distinct labeled reference and Go expectations."
         }
       ],
       "evidence_strength": [

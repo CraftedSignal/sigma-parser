@@ -336,8 +336,15 @@ Boolean and requires a field; it may precede the list-level `all` and `neq`
 modifiers, while `all`/`neq` before `exists` remains invalid. Regex, CIDR,
 field references, `expand`, and string transformations take authored strings.
 Generic `contains`,
-`startswith`, `endswith`, and `cased` still accept numeric scalars. `all`
-requires an authored nonempty list. For compatibility, a singleton list is
+`startswith`, `endswith`, and `cased` still accept numeric scalars.
+An active `cased` constraint cannot enter a numeric comparison or time-part
+transform, and those numeric results cannot receive `cased`. This applies in
+both modifier orders, including compared field references and intervening
+`all`/`neq`. The supported `hour|gte` numeric chain remains valid. Existing
+transforms that clear an earlier case marker retain that ordered behavior;
+standalone scalar `cased` and the `fieldref|cased` extension remain supported.
+
+`all` requires an authored nonempty list. For compatibility, a singleton list is
 still parsed, but rule and semantic results and file-level warnings (including
 standalone global filters in `FileV2`) report that the
 [Sigma specification v2.1.0](https://sigmahq.io/sigma-specification/specification/sigma-appendix-modifiers.html#generic-modifiers)

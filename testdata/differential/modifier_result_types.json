@@ -1,0 +1,3314 @@
+{
+  "reference_revision": "2b8f7ede906e3037c98c8b2e4b850c5a98d900a3",
+  "reference_version": "2.1.1",
+  "contract": "Authored ordered modifier result-type acceptance and exact diagnostic-class controls through full SigmaCollection rule parsing. Distinct reference_accept/go_accept verdicts label deliberate parser extensions. No backend matching or execution claim.",
+  "cases": [
+    {
+      "name": "reject/minute|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|minute|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/minute|all|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|minute|all|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/minute|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|minute|neq|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/minute|all|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|minute|all|neq|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|minute",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|minute": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|minute",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|minute": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|neq|minute",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|neq|minute": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|neq|minute",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|neq|minute": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/hour|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|hour|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/hour|all|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|hour|all|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/hour|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|hour|neq|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/hour|all|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|hour|all|neq|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|hour",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|hour": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|hour",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|hour": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|neq|hour",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|neq|hour": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|neq|hour",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|neq|hour": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/day|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|day|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/day|all|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|day|all|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/day|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|day|neq|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/day|all|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|day|all|neq|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|day",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|day": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|day",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|day": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|neq|day",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|neq|day": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|neq|day",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|neq|day": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/week|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|week|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/week|all|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|week|all|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/week|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|week|neq|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/week|all|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|week|all|neq|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|week",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|week": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|week",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|week": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|neq|week",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|neq|week": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|neq|week",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|neq|week": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/month|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|month|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/month|all|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|month|all|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/month|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|month|neq|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/month|all|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|month|all|neq|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|month",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|month": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|month",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|month": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|neq|month",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|neq|month": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|neq|month",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|neq|month": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/year|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|year|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/year|all|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|year|all|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/year|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|year|neq|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/year|all|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|year|all|neq|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|year",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|year": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|year",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|year": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|neq|year",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|neq|year": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|neq|year",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|neq|year": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/lt|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|lt|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/lt|all|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|lt|all|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/lt|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|lt|neq|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/lt|all|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|lt|all|neq|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|lt",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|lt": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|lt",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|lt": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|neq|lt",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|neq|lt": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|neq|lt",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|neq|lt": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/lte|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|lte|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/lte|all|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|lte|all|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/lte|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|lte|neq|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/lte|all|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|lte|all|neq|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|lte",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|lte": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|lte",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|lte": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|neq|lte",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|neq|lte": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|neq|lte",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|neq|lte": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/gt|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|gt|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/gt|all|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|gt|all|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/gt|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|gt|neq|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/gt|all|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|gt|all|neq|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|gt",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|gt": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|gt",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|gt": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|neq|gt",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|neq|gt": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|neq|gt",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|neq|gt": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/gte|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|gte|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/gte|all|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|gte|all|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/gte|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|gte|neq|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/gte|all|neq|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|gte|all|neq|cased": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|gte",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|gte": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|gte",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|gte": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|neq|gte",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|neq|gte": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/cased|all|neq|gte",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|neq|gte": [
+                12,
+                13
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/minute|lt",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|minute|lt": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/minute|lte",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|minute|lte": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/minute|gt",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|minute|gt": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/minute|gte",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|minute|gte": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/hour|lt",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|hour|lt": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/hour|lte",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|hour|lte": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/hour|gt",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|hour|gt": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/hour|gte",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|hour|gte": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/day|lt",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|day|lt": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/day|lte",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|day|lte": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/day|gt",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|day|gt": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/day|gte",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|day|gte": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/week|lt",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|week|lt": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/week|lte",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|week|lte": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/week|gt",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|week|gt": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/week|gte",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|week|gte": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/month|lt",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|month|lt": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/month|lte",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|month|lte": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/month|gt",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|month|gt": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/month|gte",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|month|gte": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/year|lt",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|year|lt": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/year|lte",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|year|lte": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/year|gt",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|year|gt": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/year|gte",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|year|gte": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "extension/lt|fieldref",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": true,
+      "extension": "comparison fieldref; fieldref clears an earlier case constraint",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|lt|fieldref": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "extension/fieldref|lt",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": true,
+      "extension": "comparison fieldref; fieldref clears an earlier case constraint",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|fieldref|lt": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "extension/cased|fieldref|lt",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": true,
+      "extension": "comparison fieldref; fieldref clears an earlier case constraint",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|fieldref|lt": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/lt|fieldref|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|lt|fieldref|cased": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/fieldref|lt|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|fieldref|lt|cased": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/fieldref|cased|lt",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|fieldref|cased|lt": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "extension/lte|fieldref",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": true,
+      "extension": "comparison fieldref; fieldref clears an earlier case constraint",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|lte|fieldref": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "extension/fieldref|lte",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": true,
+      "extension": "comparison fieldref; fieldref clears an earlier case constraint",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|fieldref|lte": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "extension/cased|fieldref|lte",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": true,
+      "extension": "comparison fieldref; fieldref clears an earlier case constraint",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|fieldref|lte": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/lte|fieldref|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|lte|fieldref|cased": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/fieldref|lte|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|fieldref|lte|cased": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/fieldref|cased|lte",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|fieldref|cased|lte": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "extension/gt|fieldref",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": true,
+      "extension": "comparison fieldref; fieldref clears an earlier case constraint",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|gt|fieldref": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "extension/fieldref|gt",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": true,
+      "extension": "comparison fieldref; fieldref clears an earlier case constraint",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|fieldref|gt": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "extension/cased|fieldref|gt",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": true,
+      "extension": "comparison fieldref; fieldref clears an earlier case constraint",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|fieldref|gt": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/gt|fieldref|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|gt|fieldref|cased": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/fieldref|gt|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|fieldref|gt|cased": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/fieldref|cased|gt",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|fieldref|cased|gt": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "extension/gte|fieldref",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": true,
+      "extension": "comparison fieldref; fieldref clears an earlier case constraint",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|gte|fieldref": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "extension/fieldref|gte",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": true,
+      "extension": "comparison fieldref; fieldref clears an earlier case constraint",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|fieldref|gte": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "extension/cased|fieldref|gte",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": true,
+      "extension": "comparison fieldref; fieldref clears an earlier case constraint",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|fieldref|gte": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/gte|fieldref|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|gte|fieldref|cased": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/fieldref|gte|cased",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|fieldref|gte|cased": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject/fieldref|cased|gte",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": false,
+      "extension": "",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|fieldref|cased|gte": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "extension/cased/12",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": true,
+      "extension": "authored scalar cased or fieldref cased is an intentional Go extension",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased": 12
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "extension/cased/True",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": true,
+      "extension": "authored scalar cased or fieldref cased is an intentional Go extension",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased": true
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "extension/fieldref|cased/OtherField",
+      "modifier_result_types": true,
+      "reference_accept": false,
+      "go_accept": true,
+      "extension": "authored scalar cased or fieldref cased is an intentional Go extension",
+      "diagnostics": [
+        "SigmaTypeError"
+      ],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|fieldref|cased": "OtherField"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/cased|base64",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|base64": "abc"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/cased|base64|cased",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|base64|cased": "abc"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/cased|fieldref",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|fieldref": "abc"
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accept/cased|all|neq",
+      "modifier_result_types": true,
+      "reference_accept": true,
+      "go_accept": true,
+      "extension": "",
+      "diagnostics": [],
+      "documents": [
+        {
+          "title": "Modifier result roles",
+          "logsource": {
+            "category": "test"
+          },
+          "detection": {
+            "sel": {
+              "F|cased|all|neq": [
+                "A",
+                "B"
+              ]
+            },
+            "condition": "sel"
+          }
+        }
+      ]
+    }
+  ]
+}
