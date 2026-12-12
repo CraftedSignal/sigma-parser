@@ -197,6 +197,9 @@ detection:
 		if result == nil {
 			t.Fatal("ExtractConditions returned nil")
 		}
+		if hasRecoveredParserPanic(result.Errors) {
+			t.Fatalf("unexpected recovered parser panic: %v", result.Errors)
+		}
 		// ComputedFields map should never be nil
 		if result.ComputedFields == nil {
 			t.Fatal("ComputedFields should never be nil")
