@@ -98,6 +98,22 @@ def main():
         raise ValueError("reference requires 1..512 cases")
     results = []
     for case in cases:
+        if case.get("modifier_result_types"):
+            # Parse complete rules with collected diagnostics, never mock a modifier.
+            from sigma.exceptions import SigmaError
+            collection = SigmaCollection.from_dicts(case["documents"], collect_errors=True)
+            diagnostics = list(collection.errors)
+            # Condition parsing is lazy. Force it for successfully parsed rules.
+            if not diagnostics:
+                for rule in collection.rules:
+                    for condition in rule.detection.parsed_condition:
+                        try:
+                            _ = condition.parsed
+                        except SigmaError as error:
+                            diagnostics.append(error)
+            results.append({"name": case["name"], "accepted": not diagnostics,
+                            "diagnostics": sorted(type(error).__name__ for error in diagnostics)})
+            continue
         if case.get("structural"):
             # Accessing .parsed is essential: constructing a collection alone
             # leaves condition syntax and identifier resolution lazy.

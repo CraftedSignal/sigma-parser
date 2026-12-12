@@ -92,6 +92,17 @@ type fieldSpec struct {
 	modifiers      []string // Authored modifier order, retained for expansion.
 }
 
+// Authored scalar cased values and fieldref|cased are compatibility extensions.
+// A numeric modifier introduces a distinct result role, independent of the
+// stored base kind (time parts and compared fieldrefs retain that base kind).
+func (spec fieldSpec) hasNumericResult() bool {
+	return spec.compare != "" || spec.datePart != ""
+}
+
+func (spec fieldSpec) acceptsNumericModifier() bool {
+	return !spec.cased
+}
+
 // parseFieldSpec interprets "Field|mod1|mod2" with the modifier rules of the
 // Sigma specification (appendix "Sigma Modifiers") and pySigma: re and cidr
 // only apply to unmodified values, regex flags need re, encodings and
@@ -132,6 +143,9 @@ func parseFieldSpec(fieldWithMods string, budgets ...*parseBudget) (fieldSpec, [
 			spec.reFlagM = spec.reFlagM || modifier == "m"
 			spec.reFlagS = spec.reFlagS || modifier == "s"
 		case compareModifiers[modifier] != "":
+			if !spec.acceptsNumericModifier() {
+				fail("%s modifier cannot consume a case constraint", modifier)
+			}
 			if spec.compare != "" {
 				fail("multiple comparison modifiers cannot be combined")
 				continue
@@ -146,6 +160,9 @@ func parseFieldSpec(fieldWithMods string, budgets ...*parseBudget) (fieldSpec, [
 			}
 			spec.compare = compareModifiers[modifier]
 		case datePartModifiers[modifier]:
+			if !spec.acceptsNumericModifier() {
+				fail("%s modifier cannot consume a case constraint", modifier)
+			}
 			if !plain || spec.datePart != "" {
 				fail("%s modifier needs a plain date value", modifier)
 			}
@@ -187,7 +204,7 @@ func parseFieldSpec(fieldWithMods string, budgets ...*parseBudget) (fieldSpec, [
 				spec.cased = false
 			}
 		case modifier == "cased":
-			if spec.kind != kindString && spec.kind != kindFieldRef {
+			if spec.hasNumericResult() || spec.kind != kindString && spec.kind != kindFieldRef {
 				fail("cased modifier needs a string value")
 			}
 			spec.cased = true
