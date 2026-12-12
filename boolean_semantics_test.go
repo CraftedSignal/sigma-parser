@@ -14,7 +14,8 @@ import (
 // https://sigmahq.io/sigma-specification/specification/sigma-rules-specification.html
 // The all and neq modifier semantics are specified in:
 // https://sigmahq.io/sigma-specification/specification/sigma-appendix-modifiers.html
-// Numeric N-of extensions are deliberately outside this specification oracle.
+// Numeric N-of extensions are deliberately outside this specification oracle;
+// TestSigmaThresholdExtensionTruthTables checks those separately.
 type truthAssignment struct{ a, b, c, d, e, f bool }
 
 func TestSigmaBooleanTruthTables(t *testing.T) {
@@ -89,6 +90,26 @@ func TestSigmaDetectionTruthTables(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			rule := "title: Detection oracle\nlogsource: {category: test}\ndetection:\n  sel: " + tc.selection + "\n  condition: sel\n"
+			assertTruthTable(t, rule, tc.want)
+		})
+	}
+}
+
+// Numeric N-of is a parser extension: a selector pattern counts matching
+// selections, while a single named selection counts its values.
+func TestSigmaThresholdExtensionTruthTables(t *testing.T) {
+	cases := []struct {
+		name, detection, condition string
+		want                       func(truthAssignment) bool
+	}{
+		{"extension selector threshold", "  sel_a: {A: yes}\n  sel_b: {B: yes}\n  sel_c: {C: yes}\n", "2 of sel_*", func(v truthAssignment) bool { return (v.a && v.b) || (v.a && v.c) || (v.b && v.c) }},
+		{"extension negated selector threshold", "  sel_a: {A: yes}\n  sel_b: {B: yes}\n  sel_c: {C: yes}\n", "not (2 of sel_*)", func(v truthAssignment) bool { return !((v.a && v.b) || (v.a && v.c) || (v.b && v.c)) }},
+		{"extension named value threshold", "  sel: {Command|contains: [alpha, beta]}\n", "2 of sel", func(v truthAssignment) bool { return v.e && v.f }},
+		{"extension negated named value threshold", "  sel: {Command|contains: [alpha, beta]}\n", "not (2 of sel)", func(v truthAssignment) bool { return !v.e || !v.f }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rule := "title: Threshold extension oracle\nlogsource: {category: test}\ndetection:\n" + tc.detection + "  condition: " + tc.condition + "\n"
 			assertTruthTable(t, rule, tc.want)
 		})
 	}
@@ -187,6 +208,19 @@ func truthMatches(t *testing.T, e *Expression, event map[string]string) bool {
 			return false
 		}
 		return !truthMatches(t, e.Children[0], event)
+	case ExpressionThreshold:
+		if e.Threshold < 1 || e.Threshold > len(e.Children) {
+			t.Fatalf("threshold %d outside child count %d", e.Threshold, len(e.Children))
+			return false
+		}
+		matched := 0
+		// Visit every child before comparing, including after the threshold is met.
+		for _, child := range e.Children {
+			if truthMatches(t, child, event) {
+				matched++
+			}
+		}
+		return matched >= e.Threshold
 	case ExpressionAnd, ExpressionOr:
 		if len(e.Children) == 0 {
 			t.Fatal("empty Boolean group")
