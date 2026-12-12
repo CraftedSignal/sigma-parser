@@ -1,16 +1,19 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "language": "sigma",
+  "go_modules": [
+    "go.mod"
+  ],
   "evidence_files": {
     "README.md": "5564b56104821a32d774617651b70aef98178619582fd97e5c0ba7c223603ed9",
     "boolean_semantics_test.go": "32f8b5efce61ea76f5e92d418180d597f95bcebc9a025d5e41f2127050c0ff4c",
     "resource_limits_test.go": "04599c8d09acedb03991b19492eb2116824544528e53ab37a65fad3542e737a0",
     "condition_structural_differential_test.go": "bb96469f2bc80e26db2ed000ccdcdac36e0d5e1e81b92e4ed8ca0a522593586e",
     "flat_projection_grouping_test.go": "e8380f8f45351ea990b00e20e8ce2a9e5335755fc9219a696c94fc1df22d7b1a",
-    ".github/workflows/ci.yml": "5a2dbb44ed16b54e482a4d2c45cb54c879c8d3309cf5a56503807072ec30e84d",
+    ".github/workflows/ci.yml": "87dd49d240b4cd4a4abf4d38c6b291448ac23e4d419ba0335bc4ae0d3f85d13e",
     ".github/workflows/sigmahq-conformance.yml": "8e9db19c238864e48594e158fdd2f7e56c983529f84e322ffb3c3f56e81e3c31",
     ".github/workflows/release.yml": "67a5a552e6dee6de13aaecaa27b2a7f94135acfcf84d32491305e99a417b11ad",
-    ".github/workflows/fuzz.yml": "9f112ef9693be5386ab52ed4f5b19eeb620986b76ff36aa9f120b4c506ae6587",
+    ".github/workflows/fuzz.yml": "dd0a0c2b93c002887831f0124cb014d59a53c8e82719b4c70b5cb14f2765b29e",
     "modifiers_test.go": "e74f615a7b40c575542c9dfa124b52f6384741b50b3e65dd3848d607e1e27270",
     "binary_operand_test.go": "0a60bc08ede9df1558f1ddad2217850f41cfe7b87ea55fe736670d3000047ff8",
     "expansion_operand_test.go": "88ac879943e919cf92dd191d8e0ab3863cb52312daad99d53db924f65e843a32",
