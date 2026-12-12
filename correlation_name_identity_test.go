@@ -251,25 +251,47 @@ func TestCorrelationExplicitNameIndexResourceFailuresAreAtomic(t *testing.T) {
 		want   string
 	}{
 		{"index storage", func(l *parseLimits) { l.nodes = 3 }, "nodes"},
-		{"index work", func(l *parseLimits) { l.work = 1 }, "work"},
+		{"index work", func(l *parseLimits) { l.work = 64 }, "work"},
 		{"collision diagnostic", func(l *parseLimits) { l.outputBytes = 8 }, "output bytes"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			limits := defaultParseLimits()
 			tc.adjust(&limits)
-			result := guardedWithLimits(context.Background(), "", limits, func(b *parseBudget) *File {
-				nodes := []*fileNode{
-					{rule: &ParseResult{ID: "a-id", Name: "same"}},
-					{rule: &ParseResult{ID: "b-id", Name: "same"}},
-					{correlation: &Correlation{Name: "outer"}, refs: []string{"a-id", "b-id"}},
+			refs := []string{"a-id", "b-id"}
+			if tc.want == "work" {
+				refs = make([]string, 256)
+				for i := range refs {
+					refs[i] = []string{"a-id", "b-id"}[i%2]
 				}
-				return &File{Errors: resolveReferences(nodes, b)}
+			}
+			outer := &Correlation{ID: "outer-id", Name: "outer"}
+			result := guardedWithLimits(context.Background(), "", limits, func(b *parseBudget) *File {
+				a := &ParseResult{ID: "a-id", Name: "same"}
+				c := &ParseResult{ID: "b-id", Name: "same"}
+				nodes := []*fileNode{
+					{rule: a},
+					{rule: c},
+					{correlation: outer, refs: refs},
+				}
+				// Recovery must discard representative outputs already prepared by
+				// the caller, including a correlation partly linked by the resolver.
+				file := &File{Rules: []*ParseResult{a, c}, Correlations: []*Correlation{outer}}
+				file.Errors = resolveReferences(nodes, b)
+				return file
 			}, func(message string) *File { return &File{Errors: []string{message}} })
+			if tc.want == "work" && (len(outer.Rules) == 0 || len(outer.Rules) >= len(refs)) {
+				t.Fatalf("work budget did not stop during reference/name indexing: linked %d of %d references", len(outer.Rules), len(refs))
+			}
 			if !strings.Contains(strings.Join(result.Errors, " "), tc.want) || len(result.Rules) > 0 || len(result.Correlations) > 0 {
 				t.Fatalf("resource failure returned %+v", result)
 			}
 		})
 	}
+}
+
+// This public API control verifies cancellation before parsing; it does not
+// claim asynchronous cancellation during the resolver's index loop.
+func TestCorrelationExplicitNamePublicPreCancellationIsAtomic(t *testing.T) {
 	input := strings.Join([]string{correlationIdentityDetection("a", "a-id", "same"), correlationIdentityDetection("b", "b-id", "same"), correlationIdentityOuter("a-id, b-id", "same: SourceIp")}, "---\n")
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

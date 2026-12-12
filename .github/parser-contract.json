@@ -5,7 +5,7 @@
     "go.mod"
   ],
   "evidence_files": {
-    "README.md": "892a0d8950998b64774e84b373c4f9c038ff4cf62294fd6f9d700f33984dfa8c",
+    "README.md": "378a2394f810a84cb7755139ef749d97543b82838d762e9d6151d4a06f79f0b1",
     "boolean_semantics_test.go": "32f8b5efce61ea76f5e92d418180d597f95bcebc9a025d5e41f2127050c0ff4c",
     "resource_limits_test.go": "04599c8d09acedb03991b19492eb2116824544528e53ab37a65fad3542e737a0",
     "condition_structural_differential_test.go": "bb96469f2bc80e26db2ed000ccdcdac36e0d5e1e81b92e4ed8ca0a522593586e",
@@ -31,7 +31,7 @@
     "testdata/differential/pysigma_reference.py": "d17025fc17a9170fb2e24b64d6e7eea9639a1054e4f06598f5aa34b3ab22b1fa",
     ".github/scripts/check-pysigma-result.py": "8f420cf8e741c4cda3d3e01cab50d9cd38bc438e9b04059cc9d7f3bbbe79a1f3",
     "correlation.go": "435bda3dc56e112e63e5351616e37428af40f7651a18816ea6e6ecbc21e68fa6",
-    "correlation_name_identity_test.go": "f77a5feb1f38b4c3002fa1410ba7c0ee0227f2c1abe742f18b857ddae415b014",
+    "correlation_name_identity_test.go": "6f9ca6bacb1ee1ca0be499a3dc68c7577c8fae6988dea3fdfe651f8bc38417dd",
     "docs/FUZZING.md": "c93cbd58d844e72a1da3494f4cb98d9bb1c954e44f86d9dd4359554c5c6dd21c"
   },
   "capabilities": [
@@ -71,7 +71,7 @@
       "id": "sigma.correlation-aggregation",
       "contract": "Aggregation and correlation metadata are supported, with V2 preserving multifield value_count and integer percentile options without executing correlation semantics. Explicit names uniquely identify distinct directly referenced target identities per correlation, independent of aliases or ID-authored references; repeated target occurrences retain identity and multiplicity.",
       "declared_status": "partial",
-      "doc_ref": "README.md:157-211",
+      "doc_ref": "README.md:157-212",
       "evidence": [
         {
           "path": "resource_limits_test.go",
@@ -101,7 +101,12 @@
         {
           "path": "correlation_name_identity_test.go",
           "symbol": "TestCorrelationExplicitNameIndexResourceFailuresAreAtomic",
-          "what_it_asserts": "Resolver index storage/work/diagnostic-output exhaustion and canceled public file APIs return diagnostics without partial file outputs."
+          "what_it_asserts": "Resolver index storage/diagnostic-output exhaustion returns no prepared file outputs. A work limit with headroom for the initial key index stops after some but not all of 256 direct references have linked, demonstrating bounded reference/name-index work without exact counter assertions."
+        },
+        {
+          "path": "correlation_name_identity_test.go",
+          "symbol": "TestCorrelationExplicitNamePublicPreCancellationIsAtomic",
+          "what_it_asserts": "Pre-canceled legacy and V2 context file APIs return cancellation diagnostics without partial outputs; this does not establish asynchronous cancellation during name indexing."
         }
       ],
       "evidence_strength": [

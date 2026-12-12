@@ -154,9 +154,10 @@ and legacy `timeframe` are control keys; `Condition` and `Timeframe` are ordinar
 selectors, including in `all of them` and YAML merges. Differently cased names
 remain distinct, while identical repeated YAML keys are rejected.
 
-Correlation rule references may use IDs or explicit names. Within each
-correlation, distinct directly referenced targets must have unique nonempty
-explicit names, including when references use IDs and no aliases are declared.
+Correlation rule references may use IDs or explicit names. When explicit names
+are present, distinct directly referenced targets must use different names,
+including when references use IDs and no aliases are declared. Unnamed targets
+remain valid when referenced by ID without aliases.
 Repeated references to the same target preserve their order and multiplicity;
 unused documents and transitive targets do not create a local name collision.
 Names are case-sensitive. Alias keys require explicit target names, while their
