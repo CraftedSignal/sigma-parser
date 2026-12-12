@@ -19,7 +19,7 @@ benchmark:
 	go test -bench=. -benchmem ./...
 
 fuzz:
-	go test -fuzz FuzzSigmaParser -fuzztime 30s
+	go test -run='^$$' -fuzz FuzzSigmaParser -fuzztime 30s
 
 coverage:
 	go test -coverprofile=coverage.out ./...
