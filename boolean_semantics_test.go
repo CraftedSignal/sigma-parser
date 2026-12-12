@@ -103,7 +103,7 @@ func TestSigmaThresholdExtensionTruthTables(t *testing.T) {
 		want                       func(truthAssignment) bool
 	}{
 		{"extension selector threshold", "  sel_a: {A: yes}\n  sel_b: {B: yes}\n  sel_c: {C: yes}\n", "2 of sel_*", func(v truthAssignment) bool { return (v.a && v.b) || (v.a && v.c) || (v.b && v.c) }},
-		{"extension negated selector threshold", "  sel_a: {A: yes}\n  sel_b: {B: yes}\n  sel_c: {C: yes}\n", "not (2 of sel_*)", func(v truthAssignment) bool { return !((v.a && v.b) || (v.a && v.c) || (v.b && v.c)) }},
+		{"extension negated selector threshold", "  sel_a: {A: yes}\n  sel_b: {B: yes}\n  sel_c: {C: yes}\n", "not (2 of sel_*)", func(v truthAssignment) bool { return (!v.a || !v.b) && (!v.a || !v.c) && (!v.b || !v.c) }},
 		{"extension named value threshold", "  sel: {Command|contains: [alpha, beta]}\n", "2 of sel", func(v truthAssignment) bool { return v.e && v.f }},
 		{"extension negated named value threshold", "  sel: {Command|contains: [alpha, beta]}\n", "not (2 of sel)", func(v truthAssignment) bool { return !v.e || !v.f }},
 	}
