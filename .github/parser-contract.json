@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "language": "sigma",
+  "evidence_files": {
+    "README.md": "5564b56104821a32d774617651b70aef98178619582fd97e5c0ba7c223603ed9",
+    "boolean_semantics_test.go": "32f8b5efce61ea76f5e92d418180d597f95bcebc9a025d5e41f2127050c0ff4c",
+    "resource_limits_test.go": "04599c8d09acedb03991b19492eb2116824544528e53ab37a65fad3542e737a0",
+    "condition_structural_differential_test.go": "bb96469f2bc80e26db2ed000ccdcdac36e0d5e1e81b92e4ed8ca0a522593586e",
+    "flat_projection_grouping_test.go": "e8380f8f45351ea990b00e20e8ce2a9e5335755fc9219a696c94fc1df22d7b1a",
+    ".github/workflows/ci.yml": "5a2dbb44ed16b54e482a4d2c45cb54c879c8d3309cf5a56503807072ec30e84d",
+    ".github/workflows/sigmahq-conformance.yml": "8e9db19c238864e48594e158fdd2f7e56c983529f84e322ffb3c3f56e81e3c31",
+    ".github/workflows/release.yml": "67a5a552e6dee6de13aaecaa27b2a7f94135acfcf84d32491305e99a417b11ad",
+    ".github/workflows/fuzz.yml": "9f112ef9693be5386ab52ed4f5b19eeb620986b76ff36aa9f120b4c506ae6587"
+  },
+  "capabilities": [
+    {
+      "id": "sigma.boolean-literals",
+      "contract": "Resolved Expression preserves Boolean grouping and whole-group NOT; authoritative typed metadata distinguishes Boolean/null/wildcard operands from legacy flat text. Separately labeled numeric N-of extensions retain selector/value thresholds and whole-threshold negation through semantic conversion.",
+      "declared_status": "supported",
+      "doc_ref": "README.md:247-300; README.md:318-340; README.md:124",
+      "evidence": [
+        {
+          "path": "boolean_semantics_test.go",
+          "symbol": "TestSigmaBooleanTruthTables",
+          "what_it_asserts": "Independent truth functions cover precedence, grouping, NOT, 1/all quantifiers, private identifiers and condition-list OR over all 64 present non-null string assignments."
+        },
+        {
+          "path": "boolean_semantics_test.go",
+          "symbol": "TestSigmaDetectionTruthTables",
+          "what_it_asserts": "Independent expectations cover map AND, map-list OR, alternatives, all and neq through extraction and semantic trees."
+        },
+        {
+          "path": "flat_projection_grouping_test.go",
+          "symbol": "TestFlatProjectionGroupedTruthTables",
+          "what_it_asserts": "Independent >=2 expectation covers positive 2-of-three selector thresholds through extraction across eight assignments."
+        },
+        {
+          "path": "boolean_semantics_test.go",
+          "symbol": "TestSigmaThresholdExtensionTruthTables",
+          "what_it_asserts": "Four extension cases check selector and named-value thresholds plus their negation through extraction and semantic conversion across64assignments; corrupt semantic threshold is rejected."
+        }
+      ],
+      "evidence_strength": [
+        "semantic"
+      ],
+      "remaining_gap": "The independent present-string oracles now include this bounded extension family; nullable/typed runtime comparisons, endpoint execution, and general modifier execution remain outside their domains."
+    },
+    {
+      "id": "sigma.correlation-aggregation",
+      "contract": "Aggregation and correlation metadata are supported, with V2 preserving multifield value_count and integer percentile options without executing correlation semantics.",
+      "declared_status": "partial",
+      "doc_ref": "README.md:80-110; README.md:125-133; README.md:157-201",
+      "evidence": [
+        {
+          "path": "resource_limits_test.go",
+          "symbol": "TestResourceCorrelationOutputAndRepeatedReferences",
+          "what_it_asserts": "Shared correlation references yield one detection rule during discovery while serialized reference occurrences consume cumulative condition budget atomically."
+        }
+      ],
+      "evidence_strength": [
+        "shape",
+        "robustness"
+      ],
+      "remaining_gap": "Inspected tests do not establish count, near, value_count tuple interpretation, percentile calculation or temporal execution; README expressly leaves execution and percentile range validation downstream."
+    },
+    {
+      "id": "sigma.transforms-global-filters",
+      "contract": "Modifier and placeholder inputs are preserved with declared incompatibility diagnostics, while V2 global filters remain unapplied and require downstream conversion policies.",
+      "declared_status": "partial",
+      "doc_ref": "README.md:203-239; README.md:341-382; README.md:384-466",
+      "evidence": [
+        {
+          "path": "boolean_semantics_test.go",
+          "symbol": "TestSigmaDetectionTruthTables",
+          "what_it_asserts": "Contains alternatives, all and neq combinations preserve independently specified Boolean meaning."
+        }
+      ],
+      "evidence_strength": [
+        "semantic"
+      ],
+      "remaining_gap": "This sampled evidence covers list logic only, not the encoding/expansion/global-filter contracts; README explicitly excludes placeholder resolution, filter application, and encoded keyword modifiers."
+    },
+    {
+      "id": "sigma.completeness",
+      "contract": "Consumers must inspect Errors and ExpressionIncomplete before treating a recovered predicate as authoritative, and flat projections can lose grouping.",
+      "declared_status": "partial",
+      "doc_ref": "README.md:247-269; README.md:380-382",
+      "evidence": [
+        {
+          "path": "condition_structural_differential_test.go",
+          "symbol": "TestPySigmaConditionStructuralDifferential",
+          "what_it_asserts": "Invalid/unresolved condition fixtures compare acceptance against the optional pySigma oracle; accepted shared-domain cases compare resolved canonical structures."
+        }
+      ],
+      "evidence_strength": [
+        "shape",
+        "syntax"
+      ],
+      "remaining_gap": "This inspected test checks acceptance and structure, not the dedicated ExpressionIncomplete propagation/JSON contract; no completeness claim follows from parser acceptance alone."
+    },
+    {
+      "id": "sigma.resource-bounds",
+      "contract": "Synchronous APIs enforce a 1 MiB input cap and cumulative document/depth/node/scalar/modifier/condition/output/work budgets with cooperative cancellation and atomic resource failures.",
+      "declared_status": "supported",
+      "doc_ref": "README.md:468-509",
+      "evidence": [
+        {
+          "path": "resource_limits_test.go",
+          "symbol": "TestResourceSmallBudgetsRejectWithoutPartialConditions",
+          "what_it_asserts": "Small node/decoded-byte/work/depth budgets diagnose exhaustion with no partial conditions or expression."
+        },
+        {
+          "path": "resource_limits_test.go",
+          "symbol": "TestResourceCancellationReturnsNoPartialResult",
+          "what_it_asserts": "Canceled extraction/file/semantic APIs return errors without partial outputs, including cancellation between handwritten stages."
+        }
+      ],
+      "evidence_strength": [
+        "robustness"
+      ],
+      "remaining_gap": "Source assertions were not executed here; cooperative checkpoints cannot preempt yaml.v3 decoding or promise a hard deadline/heap ceiling, as documented."
+    },
+    {
+      "id": "sigma.reference-semantic-automation",
+      "contract": "The required parser-conformance gate aggregates Go checks and the pinned SigmaHQ/pySigma oracle; main release validation uses that combined path once.",
+      "declared_status": "supported",
+      "doc_ref": "README.md:556-572; README.md:602-621; .github/workflows/ci.yml; .github/workflows/release.yml",
+      "evidence": [
+        {
+          "path": "boolean_semantics_test.go",
+          "symbol": "TestSigmaBooleanTruthTables",
+          "what_it_asserts": "Independently authored expected truth functions exercise extraction and semantic APIs rather than inferring expected meaning from their output."
+        },
+        {
+          "path": "condition_structural_differential_test.go",
+          "symbol": "TestPySigmaConditionStructuralDifferential",
+          "what_it_asserts": "Skips without both oracle environment variables; shared literal/list-linking cases compare acceptance and structural trees, while N-of extensions are checked as explicit divergences."
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "symbol": "jobs.parser-conformance",
+          "what_it_asserts": "Always-run required gate depends on Go checks and reusable oracle and accepts only success/success;16result pairs checked."
+        },
+        {
+          "path": ".github/workflows/sigmahq-conformance.yml",
+          "symbol": "jobs.oracle",
+          "what_it_asserts": "Inner oracle has a distinct check name and cannot independently satisfy required parser-conformance."
+        },
+        {
+          "path": ".github/workflows/release.yml",
+          "symbol": "jobs.validate-checks",
+          "what_it_asserts": "Release calls combined CI once; release job depends on that validation, with previous duplicate calls removed."
+        }
+      ],
+      "evidence_strength": [
+        "semantic",
+        "shape",
+        "syntax"
+      ],
+      "remaining_gap": "The inspected differential matrix deliberately excludes value transformations and checks representation rather than live backend matches; other documented oracle families and workflow execution were not inspected."
+    }
+  ],
+  "fuzz_targets": [
+    "FuzzSigmaParser"
+  ]
+}
