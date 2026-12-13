@@ -6,6 +6,7 @@ from .atoms import normalize_tokens
 from .boolean import canonical
 from .flat import check, graph
 from .projector import project
+from .contract import validate_wrapper
 from .json_input import Number
 
 DIMENSIONS = ('source_identity', 'source_provenance', 'original_input_consumption',
@@ -127,7 +128,7 @@ def _command_warning(text):
 
 
 def _warning_state(expected, actual, root_check, detection_checks):
-    warnings = actual['warnings']; recognized = set(); unknown = []; subjects = set()
+    warnings = actual['warnings']; recognized = set(); unknown = []; subjects = set(); singleton_seen = set()
     root_present = ROOT_WARNING in warnings
     if root_present: recognized.add(ROOT_WARNING)
     if (root_check['reason'] == 'declared_erasure' and not root_present) or (root_present and not root_check.get('risk_possible', False)):
@@ -138,11 +139,37 @@ def _warning_state(expected, actual, root_check, detection_checks):
         if warning in warnings: recognized.add(warning)
         if (result['reason'] == 'declared_erasure' and not risk) or (risk != (warning in warnings)) or (risk and not result.get('risk_possible', False)):
             return 'failed'
+    quoted = r'"(?:\\.|[^"\\])*"'
+    singleton = re.compile(r'^selection (' + quoted + r') field (' + quoted + r'): Sigma specification v2\.1\.0 disallows a single value with the all modifier; use multiple values or a separate selection$')
+    named = re.compile(r'^detection (' + quoted + r') flat conditions may lose grouping; use its expression$')
     for warning in warnings:
         if warning in recognized: continue
+        match = singleton.fullmatch(warning)
+        if match:
+            groups = expected['expected_warning_facts'].get('singleton_all_source_groups', [])
+            if not groups: return 'failed'
+            try:
+                owner, field = json.loads(match.group(1)), json.loads(match.group(2))
+            except ValueError:
+                unknown.append(warning); continue
+            allowed = {(x['selection_name'], (x['field_identity'] or '') + ''.join('|' + m for m in x['authored_modifier_chain'])) for x in groups}
+            if (owner, field) not in allowed: return 'failed'
+            singleton_seen.add((owner, field))
+            continue
+        match = named.fullmatch(warning)
+        if match:
+            try: owner = json.loads(match.group(1))
+            except ValueError:
+                unknown.append(warning); continue
+            if owner not in actual.get('detections', {}) or not actual['detections'][owner]['risk']:
+                return 'failed'
+            continue
         parsed = _command_warning(warning)
         if parsed is None: unknown.append(warning)
         else: subjects.update(parsed)
+    groups = expected['expected_warning_facts'].get('singleton_all_source_groups', [])
+    expected_singletons = {(x['selection_name'], (x['field_identity'] or '') + ''.join('|' + m for m in x['authored_modifier_chain'])) for x in groups}
+    if singleton_seen != expected_singletons: return 'failed'
     if unknown: return 'unproven'
     expected_subjects = {(s['field'], s['value']) for s in expected['expected_warning_facts']['exact_commandline_equality_subjects']}
     return 'proved' if subjects == expected_subjects else 'failed'
@@ -150,6 +177,10 @@ def _warning_state(expected, actual, root_check, detection_checks):
 
 def compare_cell(expected, row, capture_verified=False):
     d = {name: 'unproven' for name in DIMENSIONS}; reasons = []
+    try: validate_wrapper(row)
+    except (ValueError, TypeError):
+        d['native_capture_and_status'] = 'failed'
+        return {'dimensions':d, 'reasons':['invalid_wrapper']}
     api = row.get('api')
     identity = row.get('case_id') == expected.get('case_id') and row.get('input_sha256') == expected.get('input_sha256') and api in ('ExtractConditions', 'AnalyzeQuery')
     d['source_identity'] = 'proved' if identity else 'failed'
@@ -203,6 +234,7 @@ def join_matrix(population, rows):
             if key in matrix: raise ValueError('duplicate population cell')
             matrix[key] = None
     for row in rows:
+        validate_wrapper(row)
         key = (row.get('case_id'), row.get('api'))
         if key not in matrix or matrix[key] is not None: raise ValueError('extra or duplicate cell')
         matrix[key] = row
@@ -233,9 +265,16 @@ def matrix_report(population, expectations, rows, capture_verified):
         if key in expected: raise ValueError('duplicate expected case')
         expected[key] = item
     joined = join_matrix(population, [])
-    duplicates = set(); extra = 0
+    duplicates = set(); extra = 0; invalid = 0; invalid_keys = set()
     for row in rows:
-        key = (row.get('case_id'), row.get('api'))
+        try: validate_wrapper(row)
+        except (ValueError, TypeError):
+            invalid += 1
+            if isinstance(row, dict) and type(row.get('case_id')) is str and type(row.get('api')) is str:
+                key = (row['case_id'], row['api'])
+                if key in joined: invalid_keys.add(key)
+            continue
+        key = (row['case_id'], row['api'])
         if key not in joined:
             extra += 1
         elif joined[key] is not None:
@@ -243,11 +282,12 @@ def matrix_report(population, expectations, rows, capture_verified):
         else:
             joined[key] = row
     missing = sum(value is None for value in joined.values())
-    integrity_valid = capture_verified and not duplicates and not extra and not missing
+    integrity_valid = capture_verified and not duplicates and not extra and not missing and not invalid
     cells = []
     counts = {'proved':0, 'failed':0, 'unproven':0}
     dimensions = {name:{'proved':0,'failed':0,'unproven':0,'not_exposed':0} for name in DIMENSIONS}
     remaining_unproven = 0
+    remaining_counts = {'proved':0, 'failed':0, 'unproven':0}
     selected_cells = 0
     case_verdicts = {}
     for pop in population:
@@ -268,12 +308,17 @@ def matrix_report(population, expectations, rows, capture_verified):
                 ds['native_capture_and_status'] = ('proved' if integrity_valid else 'unproven') if _status(row) else 'failed'
                 cell = {'dimensions':ds,'reasons':['outside_fixed_family']}
             ds = cell['dimensions']
+            if (pop['case_id'],api) in invalid_keys:
+                ds['native_capture_and_status'] = 'failed'
+                cell['reasons'].append('invalid_wrapper')
             if (pop['case_id'],api) in duplicates:
                 ds['native_capture_and_status'] = 'failed'
                 cell['reasons'].append('duplicate_native_cell')
             verdict = 'failed' if 'failed' in ds.values() else 'unproven' if 'unproven' in ds.values() else 'proved'
             if selected: counts[verdict] += 1
-            elif verdict == 'unproven': remaining_unproven += 1
+            else:
+                remaining_counts[verdict] += 1
+                if verdict == 'unproven': remaining_unproven += 1
             for name, result in ds.items(): dimensions[name][result] += 1
             cell.update(case_id=pop['case_id'], input_sha256=pop['input_sha256'], api=api, verdict=verdict,
                         raw_result_pointer='/raw_result')
@@ -283,7 +328,7 @@ def matrix_report(population, expectations, rows, capture_verified):
     complete = selected_cells == 5846 and counts['proved'] == 5846 and integrity_valid
     return cells, {'master_streams':len(population), 'master_api_cells':len(cells),
                    'selected_api_cells':selected_cells, 'selected_verdicts':counts,
-                   'remaining_unproven':remaining_unproven, 'dimensions':dimensions, 'missing_cells':missing, 'duplicate_cells':len(duplicates), 'extra_cells':extra,
+                   'remaining_unproven':remaining_unproven, 'remaining_api_cells':len(cells)-selected_cells, 'remaining_verdicts':remaining_counts, 'invalid_wrapper_rows':invalid, 'dimensions':dimensions, 'missing_cells':missing, 'duplicate_cells':len(duplicates), 'extra_cells':extra,
                    'case_complete':sum(v == ['proved','proved'] for v in case_verdicts.values()),
                    'first_scope_complete':complete,
                    'whole_population_query_conformance':complete and len(cells) == selected_cells and len(cells) == 6220,
@@ -303,6 +348,26 @@ def _lines(data):
     lines = data.splitlines(keepends=True)
     if not lines or any(not line.strip() for line in lines): raise ValueError('empty JSONL line')
     return [loads(line) for line in lines]
+
+
+def parse_native_lines(data):
+    """Retain malformed raw lines and avoid hashing unvalidated identities."""
+    import base64
+    from .capture import digest
+    from .json_input import loads
+    rows = []; lines = []; quarantine = []
+    for index, line in enumerate(data.splitlines(keepends=True), 1):
+        reason = None
+        try:
+            row = loads(line)
+            try: validate_wrapper(row)
+            except (ValueError, TypeError): reason = 'invalid_wrapper'
+            rows.append(row); lines.append(line)
+        except (ValueError, TypeError): reason = 'invalid_json'
+        if reason:
+            quarantine.append({'line_index':index, 'sha256':digest(line),
+                               'raw_base64':base64.b64encode(line).decode('ascii'), 'reason':reason})
+    return rows, lines, quarantine
 
 
 def main():
@@ -352,14 +417,8 @@ def main():
     except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError):
         issues.append('capture_binding_invalid')
     expected = _lines(expected_bytes); population = _lines(population_bytes)
-    native = []; native_lines = []; malformed = 0
-    from .capture import ROW_KEYS
-    for line in native_bytes.splitlines(keepends=True):
-        try:
-            row = loads(line)
-            if not isinstance(row, dict) or set(row) != ROW_KEYS: raise ValueError('wrapper shape')
-            native.append(row); native_lines.append(line)
-        except (ValueError, TypeError): malformed += 1
+    native, native_lines, quarantine = parse_native_lines(native_bytes)
+    malformed = sum(item['reason'] == 'invalid_json' for item in quarantine)
     if malformed: issues.append('malformed_native_lines')
     try: check_matrix(manifest, native, args.expected_head)
     except (ValueError, KeyError, TypeError): issues.append('native_matrix_invalid')
@@ -374,6 +433,8 @@ def main():
             raise ValueError('source stream hash mismatch')
     hashes = {}
     for row, line in zip(native, native_lines):
+        try: validate_wrapper(row)
+        except (ValueError, TypeError): continue
         hashes.setdefault((row['case_id'], row['api']), digest(line))
     cells, summary = matrix_report(population, expected, native, not issues)
     summary['integrity_errors'] = sorted(set(issues))
@@ -396,6 +457,8 @@ def main():
     output = output_directory(args.output_dir, repo)
     with (output / 'cells.jsonl').open('x', encoding='utf-8') as f:
         for cell in cells: f.write(json.dumps(cell, ensure_ascii=False, sort_keys=True, separators=(',', ':')) + '\n')
+    with (output / 'quarantine.jsonl').open('x', encoding='utf-8') as f:
+        for item in quarantine: f.write(json.dumps(item, sort_keys=True, separators=(',', ':')) + '\n')
     with (output / 'summary.json').open('x', encoding='utf-8') as f:
         json.dump(summary, f, sort_keys=True, indent=2); f.write('\n')
 

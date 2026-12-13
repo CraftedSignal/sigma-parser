@@ -125,3 +125,69 @@ class MatrixVerdictTests(unittest.TestCase):
         result=compare_cell(expected(),wrapper(raw),True)
         self.assertEqual(result['dimensions']['typed_root_predicate'],'proved')
         self.assertEqual(result['dimensions']['all_exposed_predicate_projections'],'failed')
+
+    def test_existing_alternative_groups_may_not_lose_one_member(self):
+        from test_sigma_query_projector import leaf
+        import copy
+        def c(value, alternatives=None, logical=''):
+            from test_sigma_query_atoms import condition
+            return condition(Value=value, Alternatives=alternatives, LogicalOp=logical)
+        def atom(value):
+            return {'kind':'string_match','field_identity':'F','tokens':[{'kind':'literal','text':value}], 'case_policy':'sigma-default-insensitive','occurrence_ids':['x']}
+        p={'kind':'and','children':[{'kind':'or','children':[atom('a'),atom('b')]}, {'kind':'or','children':[atom('b'),atom('c')]}]}
+        source=expected(); source['resolved_predicate']=p
+        raw=extraction(); raw['Expression']={'Kind':'and','Condition':None,'Children':[leaf(c('a',['a','b'])),leaf(c('b',['b','c']))],'Threshold':0}
+        raw['Conditions']=[c('a',['a','b']),c('b',['b','c'],'AND')]
+        row=wrapper(raw); row['condition_count']=2
+        self.assertEqual(compare_cell(source,row,True)['dimensions']['all_exposed_predicate_projections'],'proved')
+        raw=copy.deepcopy(raw); raw['Conditions']=[c('a',['a','b']),c('c',logical='OR')]
+        from sigma_query_conformance.report import ROOT_WARNING
+        raw['Warnings']=[ROOT_WARNING]; row=wrapper(raw); row['condition_count']=2
+        self.assertEqual(compare_cell(source,row,True)['dimensions']['all_exposed_predicate_projections'],'failed')
+
+    def test_singleton_all_and_invalid_named_owner_fail(self):
+        from sigma_query_conformance.report import ROOT_WARNING
+        source=expected(); source['expected_warning_facts']['singleton_all_source_groups']=[]
+        for warning in ('selection "selection" field "F|all": Sigma specification v2.1.0 disallows a single value with the all modifier; use multiple values or a separate selection',
+                        'detection "missing" flat conditions may lose grouping; use its expression'):
+            raw=extraction(); raw['Warnings']=[warning]
+            self.assertEqual(compare_cell(source,wrapper(raw),True)['dimensions']['warning_truth'],'failed')
+        raw=extraction(); raw['Warnings']=['a novel diagnostic']
+        self.assertEqual(compare_cell(source,wrapper(raw),True)['dimensions']['warning_truth'],'unproven')
+
+    def test_invalid_identity_is_quarantined_and_matrix_retained(self):
+        from sigma_query_conformance.report import matrix_report
+        pop=[{'case_id':'a:0','input_sha256':'abc','status':'emitted'}, {'case_id':'b:0','input_sha256':'def','status':'unproven'}]
+        for key in ('case_id','api','input_sha256','parser_revision'):
+            for value in ([],{},None,5):
+                bad=wrapper(extraction()); bad[key]=value
+                with self.subTest(key=key,value=value):
+                    cells,summary=matrix_report(pop,[expected()],[bad],False)
+                    self.assertEqual(len(cells),4)
+                    self.assertEqual(summary['remaining_api_cells'],2)
+                    self.assertEqual(sum(summary['remaining_verdicts'].values()),2)
+                    self.assertGreater(summary['invalid_wrapper_rows'],0)
+
+    def test_invalid_status_types_are_attributable_failures(self):
+        from sigma_query_conformance.report import matrix_report
+        pop=[{'case_id':'a:0','input_sha256':'abc','status':'emitted'}]
+        for key,value in (('errors',[1]),('evidence_refs',[None]),('condition_count',True),('condition_count',-1),('expression_present',1),('internal_failure','false'),('correctness',[]),('expectation_id',4)):
+            bad=wrapper(extraction()); bad[key]=value
+            with self.subTest(key=key):
+                cells,summary=matrix_report(pop,[expected()],[bad],False)
+                self.assertEqual(len(cells),2)
+                self.assertEqual(cells[0]['dimensions']['native_capture_and_status'],'failed')
+
+    def test_native_ingress_quarantines_exact_lines_and_keeps_good_row(self):
+        import base64, json
+        from sigma_query_conformance.report import parse_native_lines, matrix_report
+        good=json.dumps(wrapper(extraction())).encode()+b'\n'
+        bad=b'{"case_id":[],"case_id":"a:0"}\n'
+        invalid=json.dumps(dict(wrapper(extraction()),api={})).encode()+b'\n'
+        rows,lines,quarantine=parse_native_lines(good+bad+invalid)
+        self.assertEqual(len(rows),2)
+        self.assertEqual([x['line_index'] for x in quarantine],[2,3])
+        self.assertEqual([base64.b64decode(x['raw_base64']) for x in quarantine],[bad,invalid])
+        cells,summary=matrix_report([{'case_id':'a:0','input_sha256':'abc','status':'emitted'}],[expected()],rows,False)
+        self.assertEqual(len(cells),2)
+        self.assertGreater(summary['invalid_wrapper_rows'],0)

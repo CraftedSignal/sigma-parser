@@ -56,9 +56,9 @@ def check_matrix(manifest, rows, revision):
                 raise ValueError('invalid manifest matrix')
             expected[key] = item['input_sha256']
     seen = set()
+    from .contract import validate_wrapper
     for row in rows:
-        if not isinstance(row, dict) or set(row) != ROW_KEYS:
-            raise ValueError('invalid wrapper fields')
+        validate_wrapper(row)
         key = (row['case_id'], row['api'])
         if key not in expected or key in seen or row['input_sha256'] != expected[key] or row['parser_revision'] != revision:
             raise ValueError('native matrix identity mismatch')
