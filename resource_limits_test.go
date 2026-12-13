@@ -362,3 +362,31 @@ func TestTimeframeSourceDiagnosticRespectsOutputBudget(t *testing.T) {
 		t.Fatalf("diagnostic budget failure: %+v", result)
 	}
 }
+
+func TestConditionSourceInventoryBudgets(t *testing.T) {
+	bad := "title: limit\ndetection:\n  selection: {A: x}\n  condition: !!binary c2VsZWN0aW9u\n"
+	limits := defaultParseLimits()
+	limits.outputBytes = 1
+	result := extractWithTestLimits(bad, limits)
+	if !strings.Contains(strings.Join(result.Errors, " "), "output bytes") || result.Expression != nil || len(result.Conditions) != 0 {
+		t.Fatalf("diagnostic budget: %+v", result)
+	}
+	input := "title: limit\ndetection:\n  selection: {A: x}\n  condition: [" + strings.Repeat("selection, ", 80) + "selection]\n"
+	good := extractWithTestLimits(input, defaultParseLimits())
+	if len(good.Errors) != 0 || len(good.Conditions) == 0 {
+		t.Fatalf("ample budget: %+v", good)
+	}
+	for _, tc := range []struct {
+		name   string
+		adjust func(*parseLimits)
+	}{{"work", func(l *parseLimits) { l.work = 30 }}, {"nodes", func(l *parseLimits) { l.nodes = 30 }}} {
+		t.Run(tc.name, func(t *testing.T) {
+			limits := defaultParseLimits()
+			tc.adjust(&limits)
+			r := extractWithTestLimits(input, limits)
+			if !strings.Contains(strings.Join(r.Errors, " "), tc.name) || r.Expression != nil || len(r.Conditions) != 0 {
+				t.Fatalf("budget: %+v", r)
+			}
+		})
+	}
+}

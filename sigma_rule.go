@@ -188,13 +188,20 @@ func mergeDocumentsWithInheritance(base, update orderedMap, b *parseBudget) (ord
 func ruleFromDocument(document orderedMap, budgets ...*parseBudget) (*sigmaRule, error) {
 	b := budgetFrom(budgets)
 	rule := &sigmaRule{}
-	if value, ok := document.get("detection"); ok {
-		rule.Detection, _ = value.(orderedMap)
+	if detection, ok := document.entry("detection"); ok {
+		b.step(1)
+		if detection.keyTag != "!!str" || detection.keyTagConflict {
+			const diagnostic = "sigma rule 'detection' key must be a string"
+			b.output(len(diagnostic))
+			return nil, errors.New(diagnostic)
+		}
+		rule.Detection, _ = detection.value.(orderedMap)
 	}
 	if rule.Detection == nil {
 		return nil, fmt.Errorf("sigma rule missing 'detection' block")
 	}
-	if _, ok := rule.Detection.get("condition"); !ok {
+	condition, ok := rule.Detection.entry("condition")
+	if !ok {
 		return nil, fmt.Errorf("sigma rule missing 'detection.condition'")
 	}
 	if timeframe, present := rule.Detection.entry("timeframe"); present {
@@ -223,6 +230,9 @@ func ruleFromDocument(document orderedMap, budgets ...*parseBudget) (*sigmaRule,
 			b.output(len(diagnostic))
 			return nil, errors.New(diagnostic)
 		}
+	}
+	if err := validateDetectionConditionSource(condition, b); err != nil {
+		return nil, err
 	}
 	rule.Title = documentString(document, "title", b)
 	rule.ID = documentString(document, "id", b)
@@ -300,4 +310,34 @@ func documentString(document orderedMap, key string, budgets ...*parseBudget) st
 		return ""
 	}
 	return budgetFrom(budgets).formatValue(value)
+}
+
+func validateDetectionConditionSource(entry mapEntry, b *parseBudget) error {
+	b.step(1)
+	if entry.keyTag != "!!str" || entry.keyTagConflict {
+		const diagnostic = "sigma rule 'detection.condition' key must be a string"
+		b.output(len(diagnostic))
+		return errors.New(diagnostic)
+	}
+	switch value := entry.value.(type) {
+	case string:
+		if entry.valueTag != "!!str" || entry.valueTagConflict {
+			const diagnostic = "sigma rule 'detection.condition' must be a YAML string"
+			b.output(len(diagnostic))
+			return errors.New(diagnostic)
+		}
+	case []any:
+		if entry.valueTag != "!!seq" || entry.valueTagConflict {
+			const diagnostic = "sigma rule 'detection.condition' list must be a YAML sequence"
+			b.output(len(diagnostic))
+			return errors.New(diagnostic)
+		}
+		for i, item := range value {
+			b.step(1)
+			if _, ok := item.(string); ok && (i >= len(entry.sequenceTags) || entry.sequenceTags[i] != "!!str") {
+				return errors.New(b.formatError("sigma rule 'detection.condition' list item %d must be a YAML string", i+1))
+			}
+		}
+	}
+	return nil
 }

@@ -103,6 +103,11 @@ all public search identifiers: `1 of Them` selects the identifier `Them`, and
 `1 of Them*` selects names matching that case-sensitive pattern. A mixed or
 uppercase literal pattern that matches no identifier produces a diagnostic.
 
+The `detection` and `detection.condition` keys must have YAML string
+provenance. A condition expressed as a string, or as a list of strings, must
+also retain YAML string provenance for each string value; aliases and merge
+winners are checked. Non-string condition shapes keep their existing errors.
+
 When present, the winning `detection.timeframe` key and value must have YAML
 string provenance, including through aliases and merges. Non-string keys or values
 produce a parse error in `Errors`. Blank strings and strings containing only a
