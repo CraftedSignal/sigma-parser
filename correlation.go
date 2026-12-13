@@ -307,6 +307,15 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 	fail := func(format string, args ...any) {
 		errs = append(errs, b.formatError("correlation %q: ", label)+b.formatError(format, args...))
 	}
+	checkKeys := func(scope orderedMap, prefix string, keys []string) {
+		for _, entry := range scope {
+			b.step(1)
+			if slices.Contains(keys, entry.key) && (entry.keyTag != "!!str" || entry.keyTagConflict) {
+				fail("%s%s key must be a string", prefix, entry.key)
+			}
+		}
+	}
+	checkKeys(document, "", []string{"correlation", "generate"})
 	sectionEntry, hasSection := document.entry("correlation")
 	section, ok := sectionEntry.value.(orderedMap)
 	if !hasSection || !ok || sectionEntry.valueTag != "!!map" || sectionEntry.valueTagConflict {
@@ -314,11 +323,27 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 		return c, nil, errs
 	}
 
-	c.Type = CorrelationType(documentString(section, "type", b))
-	switch c.Type {
-	case CorrelationEventCount, CorrelationValueCount, CorrelationValueSum, CorrelationValueAvg,
-		CorrelationValuePercentile, CorrelationTemporal, CorrelationTemporalOrdered:
-	case "":
+	checkKeys(section, "correlation.", []string{"type", "timespan", "rules", "group-by", "condition", "field", "aliases", "generate"})
+	if conditionEntry, present := section.entry("condition"); present {
+		if condition, isMap := conditionEntry.value.(orderedMap); isMap && conditionEntry.valueTag == "!!map" && !conditionEntry.valueTagConflict {
+			checkKeys(condition, "correlation.condition.", []string{"field", "percentile", "gt", "gte", "lt", "lte", "eq", "neq"})
+		}
+	}
+	if len(errs) != 0 {
+		return c, nil, errs
+	}
+
+	typeEntry, typePresent := section.entry("type")
+	typeText, typeValid := correlationRequiredText(typeEntry, b)
+	if typePresent && !typeValid {
+		fail("type must be a string")
+	}
+	c.Type = CorrelationType(typeText)
+	switch {
+	case typePresent && !typeValid:
+	case c.Type == CorrelationEventCount || c.Type == CorrelationValueCount || c.Type == CorrelationValueSum || c.Type == CorrelationValueAvg ||
+		c.Type == CorrelationValuePercentile || c.Type == CorrelationTemporal || c.Type == CorrelationTemporalOrdered:
+	case c.Type == "":
 		fail("missing type")
 	default:
 		fail("unknown type %q", c.Type)
@@ -352,8 +377,12 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 			fail("group-by must be a string or a list of strings")
 		}
 	}
-	c.Timespan = documentString(section, "timespan", b)
-	if !timespanRe.MatchString(c.Timespan) {
+	timespanEntry, timespanPresent := section.entry("timespan")
+	var timespanValid bool
+	c.Timespan, timespanValid = correlationRequiredText(timespanEntry, b)
+	if timespanPresent && !timespanValid {
+		fail("timespan must be a string")
+	} else if !timespanRe.MatchString(c.Timespan) {
 		fail("timespan %q is not a number followed by s, m, h or d", c.Timespan)
 	}
 	// Both the schema's document-level spelling and the correlation-local
@@ -525,6 +554,17 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 		}
 	}
 	return c, refs, errs
+}
+
+func correlationRequiredText(entry mapEntry, budgets ...*parseBudget) (string, bool) {
+	b := budgetFrom(budgets)
+	b.step(1)
+	value, ok := entry.value.(string)
+	if !ok || entry.valueTag != "!!str" || entry.valueTagConflict {
+		return "", false
+	}
+	b.output(len(value))
+	return value, true
 }
 
 // correlationStringValues retains the accepted scalar-or-list shorthand while
