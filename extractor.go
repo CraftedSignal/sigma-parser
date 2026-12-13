@@ -73,12 +73,43 @@ func extractConditionsInternal(yamlContent string, budgets ...*parseBudget) *Par
 	return extractConditionsFromRules(rules, b)
 }
 
+type ruleResolution struct {
+	rule               *sigmaRule
+	items              map[string]*detectionItem
+	condition          condNode
+	aggregations       []string
+	multipleConditions bool
+	acquisitionErrors  []string
+	conditionErrors    []string
+}
+
+func resolveRule(rule *sigmaRule, b *parseBudget) ruleResolution {
+	items, errs := resolveDetectionItems(rule.Detection, b)
+	condition, _ := rule.Detection.get("condition")
+	ast, aggregations, multiple, conditionErrors := parseDetectionCondition(condition, b)
+	return ruleResolution{rule: rule, items: items, condition: ast, aggregations: aggregations, multipleConditions: multiple, acquisitionErrors: errs, conditionErrors: conditionErrors}
+}
+
 func extractConditionsFromRules(rules []*sigmaRule, budgets ...*parseBudget) *ParseResult {
-	b := budgetFrom(budgets)
+	return extractConditionsFromRulesOwned(rules, nil, budgetFrom(budgets))
+}
+
+func extractConditionsFromRulesOwned(rules []*sigmaRule, capture *[]ruleResolution, b *parseBudget) *ParseResult {
+	if capture != nil {
+		b.node(len(rules))
+		*capture = make([]ruleResolution, 0, len(rules))
+	}
+	extract := func(rule *sigmaRule) *ParseResult {
+		result, outcome := extractRuleResolved(rule, b)
+		if capture != nil {
+			*capture = append(*capture, outcome)
+		}
+		return result
+	}
 	if len(rules) == 0 {
 		return &ParseResult{ExpressionIncomplete: true, ComputedFields: make(map[string]string), Errors: []string{"sigma rule missing 'detection' block"}}
 	}
-	result := extractRule(rules[0], b)
+	result := extract(rules[0])
 	if len(rules) == 1 {
 		return result
 	}
@@ -87,7 +118,7 @@ func extractConditionsFromRules(rules []*sigmaRule, budgets ...*parseBudget) *Pa
 	expressions := []*Expression{result.Expression}
 	for _, rule := range rules[1:] {
 		b.step(1)
-		next := extractRule(rule, b)
+		next := extract(rule)
 		expressions = append(expressions, next.Expression)
 		result.ExpressionIncomplete = result.ExpressionIncomplete || next.ExpressionIncomplete
 		if rule.LogSource != rules[0].LogSource {
@@ -128,7 +159,11 @@ func extractConditionsFromRules(rules []*sigmaRule, budgets ...*parseBudget) *Pa
 
 // extractRule extracts the conditions of one parsed rule.
 func extractRule(rule *sigmaRule, budgets ...*parseBudget) *ParseResult {
-	b := budgetFrom(budgets)
+	result, _ := extractRuleResolved(rule, budgetFrom(budgets))
+	return result
+}
+
+func extractRuleResolved(rule *sigmaRule, b *parseBudget) (*ParseResult, ruleResolution) {
 	b.step(1)
 	result := &ParseResult{
 		ComputedFields: make(map[string]string),
@@ -151,18 +186,18 @@ func extractRule(rule *sigmaRule, budgets ...*parseBudget) *ParseResult {
 	}
 
 	// Phase 2: Resolve detection items
-	items, errs := resolveDetectionItems(rule.Detection, b)
-	result.Errors = append(result.Errors, errs...)
+	outcome := resolveRule(rule, b)
+	items, ast, aggExprs, multipleConditions, conditionErrs := outcome.items, outcome.condition, outcome.aggregations, outcome.multipleConditions, outcome.conditionErrors
+	result.Errors = append(result.Errors, outcome.acquisitionErrors...)
 
 	// Phase 3: Parse condition expression
 	condition, _ := rule.Detection.get("condition")
-	ast, aggExprs, multipleConditions, conditionErrs := parseDetectionCondition(condition, b)
 	result.Errors = append(result.Errors, conditionErrs...)
 	result.ExpressionIncomplete = len(conditionErrs) != 0 && conditionPredicateIncomplete(condition, b)
 	if ast == nil {
 		result.ExpressionIncomplete = true
 		result.Errors = append(result.Errors, "empty condition expression")
-		return result
+		return result, outcome
 	}
 	result.Errors = append(result.Errors, conditionReferenceErrors(ast, items, b)...)
 	result.Expression = buildExpression(ast, items, b)
@@ -213,7 +248,7 @@ func extractRule(rule *sigmaRule, budgets ...*parseBudget) *ParseResult {
 	if projectionWarning {
 		appendFlatProjectionWarning(result, b)
 	}
-	return result
+	return result, outcome
 }
 
 const flatProjectionGroupingWarning = "legacy flat Conditions projection cannot faithfully represent all Boolean grouping; use Expression to preserve detection semantics"

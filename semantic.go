@@ -96,8 +96,9 @@ func analyzeQuery(ruleYAML string, b *parseBudget) *SemanticQuery {
 		result := &ParseResult{ExpressionIncomplete: true, ComputedFields: make(map[string]string), Errors: []string{err.Error()}}
 		return semanticFromExtraction(result, b)
 	}
-	semantic := semanticFromExtraction(extractConditionsFromRules(rules, b), b)
-	enrichSemanticQueryFromRules(semantic, rules, b)
+	var outcomes []ruleResolution
+	semantic := semanticFromExtraction(extractConditionsFromRulesOwned(rules, &outcomes, b), b)
+	enrichSemanticQueryFromResolutions(semantic, outcomes, b)
 	return semantic
 }
 
@@ -140,15 +141,24 @@ func enrichSemanticQueryFromYAML(semantic *SemanticQuery, ruleYAML string, budge
 func enrichSemanticQueryFromRules(semantic *SemanticQuery, rules []*sigmaRule, budgets ...*parseBudget) {
 	b := budgetFrom(budgets)
 	b.node(len(rules))
-	var conditions []*SemanticConditionExpression
-	for i, rule := range rules {
+	outcomes := make([]ruleResolution, 0, len(rules))
+	for _, rule := range rules {
 		b.step(1)
-		items, _ := resolveDetectionItems(rule.Detection, b)
-		detections := semanticDetectionsFromItems(items, b)
-		condition, _ := rule.Detection.get("condition")
-		node, aggregations, multipleConditions, _ := parseDetectionCondition(condition, b)
-		expression := semanticConditionExpressionFromCondNode(node, b)
-		if len(rules) > 1 {
+		outcomes = append(outcomes, resolveRule(rule, b))
+	}
+	enrichSemanticQueryFromResolutions(semantic, outcomes, b)
+}
+
+func enrichSemanticQueryFromResolutions(semantic *SemanticQuery, outcomes []ruleResolution, b *parseBudget) {
+	b.check()
+	b.node(len(outcomes))
+	var conditions []*SemanticConditionExpression
+	for i, outcome := range outcomes {
+		b.step(1)
+		detections := semanticDetectionsFromItems(outcome.items, b)
+		aggregations, multipleConditions := outcome.aggregations, outcome.multipleConditions
+		expression := semanticConditionExpressionFromCondNode(outcome.condition, b)
+		if len(outcomes) > 1 {
 			prefix := fmt.Sprintf("rule%d_", i+1)
 			for j := range detections {
 				detections[j].Name = scopedDetectionName(detections[j].Name, prefix, b)
@@ -310,8 +320,11 @@ func cloneSemanticConditions(conditions []Condition, budgets ...*parseBudget) []
 	return out
 }
 
+// cloneSemanticCondition is called after the parent budget reserves the complete copy.
 func cloneSemanticCondition(condition Condition) Condition {
-	condition.Alternatives = cloneSemanticStrings(condition.Alternatives)
+	if condition.Alternatives != nil {
+		condition.Alternatives = append([]string(nil), condition.Alternatives...)
+	}
 	condition.BinaryValue = cloneBinaryOperand(condition.BinaryValue)
 	condition.WildcardValue = cloneWildcardOperand(condition.WildcardValue)
 	condition.Expansion = cloneExpansionOperand(condition.Expansion)
