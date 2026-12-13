@@ -103,7 +103,8 @@ all public search identifiers: `1 of Them` selects the identifier `Them`, and
 `1 of Them*` selects names matching that case-sensitive pattern. A mixed or
 uppercase literal pattern that matches no identifier produces a diagnostic.
 
-When present, `detection.timeframe` must be a YAML string. Non-string values
+When present, the winning `detection.timeframe` key and value must have YAML
+string provenance, including through aliases and merges. Non-string keys or values
 produce a parse error in `Errors`. Blank strings and strings containing only a
 decimal number (including signed, fractional, and exponent forms) also produce
 an error because they supply no time unit. Other strings are preserved as

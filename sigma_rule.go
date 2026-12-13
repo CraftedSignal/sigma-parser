@@ -197,9 +197,15 @@ func ruleFromDocument(document orderedMap, budgets ...*parseBudget) (*sigmaRule,
 	if _, ok := rule.Detection.get("condition"); !ok {
 		return nil, fmt.Errorf("sigma rule missing 'detection.condition'")
 	}
-	if timeframe, present := rule.Detection.get("timeframe"); present {
-		text, ok := timeframe.(string)
-		if !ok {
+	if timeframe, present := rule.Detection.entry("timeframe"); present {
+		b.step(1)
+		if timeframe.keyTag != "!!str" || timeframe.keyTagConflict {
+			const diagnostic = "sigma rule 'detection.timeframe' key must be a string"
+			b.output(len(diagnostic))
+			return nil, errors.New(diagnostic)
+		}
+		text, ok := timeframe.value.(string)
+		if !ok || timeframe.valueTag != "!!str" || timeframe.valueTagConflict {
 			const diagnostic = "sigma rule 'detection.timeframe' must be a string"
 			b.output(len(diagnostic))
 			return nil, errors.New(diagnostic)

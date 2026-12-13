@@ -352,3 +352,13 @@ func TestResourceCollectionSemanticNamesConsumeSharedBudget(t *testing.T) {
 		}
 	}
 }
+
+func TestTimeframeSourceDiagnosticRespectsOutputBudget(t *testing.T) {
+	input := "title: limits\ndetection:\n  selection: {EventID: 1}\n  timeframe: !!binary MWg=\n  condition: selection\n"
+	limits := defaultParseLimits()
+	limits.outputBytes = 1
+	result := extractWithTestLimits(input, limits)
+	if !strings.Contains(strings.Join(result.Errors, " "), "output bytes") || len(result.Conditions) != 0 || result.Expression != nil {
+		t.Fatalf("diagnostic budget failure: %+v", result)
+	}
+}
