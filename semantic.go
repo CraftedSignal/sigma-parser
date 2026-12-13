@@ -130,13 +130,6 @@ func semanticFromExtraction(result *ParseResult, budgets ...*parseBudget) *Seman
 
 func enrichSemanticQueryFromYAML(semantic *SemanticQuery, ruleYAML string, budgets ...*parseBudget) {
 	b := budgetFrom(budgets)
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			if _, ok := recovered.(parseAbort); ok {
-				panic(recovered)
-			}
-		}
-	}()
 	rules, err := parseSigmaRules(ruleYAML, b)
 	if err != nil {
 		return
@@ -146,13 +139,6 @@ func enrichSemanticQueryFromYAML(semantic *SemanticQuery, ruleYAML string, budge
 
 func enrichSemanticQueryFromRules(semantic *SemanticQuery, rules []*sigmaRule, budgets ...*parseBudget) {
 	b := budgetFrom(budgets)
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			if _, ok := recovered.(parseAbort); ok {
-				panic(recovered)
-			}
-		}
-	}()
 	b.node(len(rules))
 	var conditions []*SemanticConditionExpression
 	for i, rule := range rules {

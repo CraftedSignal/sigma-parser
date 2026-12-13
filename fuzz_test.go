@@ -225,6 +225,13 @@ detection:
 		if hasRecoveredParserPanic(fileV2.Errors) {
 			t.Fatalf("unexpected recovered V2 file parser panic: %v", fileV2.Errors)
 		}
+		semantic := AnalyzeQuery(data)
+		if semantic == nil {
+			t.Fatal("AnalyzeQuery returned nil")
+		}
+		if hasRecoveredParserPanic(semantic.Errors) {
+			t.Fatalf("unexpected recovered semantic parser panic: %v", semantic.Errors)
+		}
 		// ComputedFields map should never be nil
 		if result.ComputedFields == nil {
 			t.Fatal("ComputedFields should never be nil")

@@ -21,8 +21,8 @@
     "global_filter_v2_test.go": "add22b6ee23b6038f838a7d6febce859db2fdba22274fe25854390b75519cf5f",
     "global_filter_truth_oracle_test.go": "793769384f74c6419400b62f50eeb0ae2ef67133678daa30650abe5bb9d6d153",
     "expression_incomplete_test.go": "f4ea288bb199a474d88efeee2672086f2ae4702d7c7794cb96651058b3e1527a",
-    "fuzz_failure_test.go": "41a94a5f2dbda3a21ca2e710b00b8e4375f503c7137974a1b9344f0fdaaf1df5",
-    "fuzz_test.go": "f8e0801ff10cae45e95d257d51eafd8d14f66c5fe78b60ef6c5fb0760a252c4d",
+    "fuzz_failure_test.go": "d776c7c8017f0839402b0de9631d1bac01c124f2718c51c085ca44074d6e345f",
+    "fuzz_test.go": "4666558b3fd3ea30a9b4b5922bbc6e673e206858f431a11762ae1972baece9b5",
     "docs/superpowers/specs/2026-12-12-modifier-result-types.md": "3088f672de6ed9928a565eac217d5acfd2b65bbe4ece7af0cf040cec0be7d40c",
     "modifier_result_types_test.go": "bf53e4de91f01b2bb3aebb761630b9fd6e215302cbce1d0ae8852e67f54d935d",
     "modifier_result_type_api_test.go": "cccb8e6508b58acce705c91ea646ca6bc2e9368207c8c0136c0301a866654383",
@@ -34,7 +34,8 @@
     "correlation_name_identity_test.go": "6f9ca6bacb1ee1ca0be499a3dc68c7577c8fae6988dea3fdfe651f8bc38417dd",
     "docs/FUZZING.md": "c93cbd58d844e72a1da3494f4cb98d9bb1c954e44f86d9dd4359554c5c6dd21c",
     "robustness_recovery_test.go": "dc2433bc1430161d37e45bbcdf3aa32ac378c64018f9a9f0ed47b398c05773a9",
-    "stress_test.go": "c535866f483596453e3843241a2c49471ba792b063bb34dedf76220ae4a740c3"
+    "stress_test.go": "c535866f483596453e3843241a2c49471ba792b063bb34dedf76220ae4a740c3",
+    "semantic_recovery_test.go": "7bd5396c939fef8fe28a89987f1c97aec5589d3dde8dfd1dabe5d8d86f6f34bb"
   },
   "capabilities": [
     {
@@ -272,17 +273,17 @@
         {
           "path": "fuzz_failure_test.go",
           "symbol": "TestFuzzRecoveredParserPanicDetection",
-          "what_it_asserts": "The reserved-panic diagnostic detector rejects injected public recovery in detection, legacy file and V2 file APIs, including panic diagnostics after another error."
+          "what_it_asserts": "The reserved-panic diagnostic detector rejects injected public recovery in detection, semantic, legacy file and V2 file APIs, including panic diagnostics after another error. The existing hook exercises the public guard before parsing, separately from private helper-phase controls."
         },
         {
           "path": "fuzz_failure_test.go",
           "symbol": "TestFuzzAllowsExpectedDiagnostics",
-          "what_it_asserts": "Malformed input, canceled requests and input limits in detection/legacy file/V2 file APIs remain ordinary fuzz outcomes; diagnostic text that merely echoes the panic prefix is allowed."
+          "what_it_asserts": "Malformed input, canceled requests and input limits in detection/semantic/legacy file/V2 file APIs remain ordinary fuzz outcomes; diagnostic text that merely echoes the panic prefix is allowed."
         },
         {
           "path": "fuzz_test.go",
           "symbol": "FuzzSigmaParser",
-          "what_it_asserts": "The existing native target runs arbitrary input through ExtractConditions, ExtractFile and ExtractFileV2 and rejects unexpected recovered parser panics in each channel. Multidocument seeds reach reference resolution; mutation does not prove correlation semantics."
+          "what_it_asserts": "The existing native target runs arbitrary input through ExtractConditions, AnalyzeQuery, ExtractFile and ExtractFileV2 and rejects unexpected recovered parser panics in each channel. Multidocument seeds reach reference resolution; mutation does not prove correlation semantics."
         },
         {
           "path": "modifier_result_type_differential_test.go",
@@ -303,6 +304,21 @@
           "path": "stress_test.go",
           "symbol": "TestStress_RandomRules",
           "what_it_asserts": "All existing stress extraction paths, including 100 fixed-seed random rules and 19 modifiers, reject exposed reserved recovery diagnostics while retaining nil guards and shape assertions."
+        },
+        {
+          "path": "semantic_recovery_test.go",
+          "symbol": "TestSemanticEnrichmentUnexpectedPanicIsAtomic",
+          "what_it_asserts": "Private one-shot context controls armed after valid real preparation exercise both enrichment helpers under the actual outer guard, requiring a fresh fail-only semantic result and reserved diagnostic. These controls are not public-input reproducers or complete public context executions."
+        },
+        {
+          "path": "semantic_recovery_test.go",
+          "symbol": "TestSemanticEnrichmentUnexpectedPanicIdentity",
+          "what_it_asserts": "Both private helpers propagate the exact unexpected sentinel; no helper-level recovery hides or wraps it."
+        },
+        {
+          "path": "semantic_recovery_test.go",
+          "symbol": "TestSemanticEnrichmentExpectedAbortIsAtomic",
+          "what_it_asserts": "Real node exhaustion and canceled contexts in both helpers retain ordinary atomic abort diagnostics; direct cancellation controls preserve concrete parseAbort and context.Canceled identity, while malformed YAML still returns normally."
         }
       ],
       "evidence_strength": [
