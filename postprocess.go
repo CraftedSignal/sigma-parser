@@ -57,8 +57,9 @@ func groupORConditions(conditions []Condition, budgets ...*parseBudget) []Condit
 // their flat LogicalOp values happen to look adjacent.
 func groupORConditionsForExpression(conditions []Condition, expression *Expression, budgets ...*parseBudget) ([]Condition, bool) {
 	b := budgetFrom(budgets)
-	regions, nestedOR := expressionORRegions(expression, b)
+	regions, nestedOR, compoundRisk := expressionORRegions(expression, b)
 	warn := expressionHasThreshold(expression, b)
+	warn = warn || compoundRisk
 	if len(regions) != len(conditions) {
 		// If the expression and compatibility projection cannot be aligned, do
 		// not make a semantic merge from the lossy projection.
@@ -109,13 +110,14 @@ func groupORConditionsForExpression(conditions []Condition, expression *Expressi
 	return result, warn
 }
 
-func expressionORRegions(expression *Expression, budgets ...*parseBudget) ([]int, []bool) {
+func expressionORRegions(expression *Expression, budgets ...*parseBudget) ([]int, []bool, bool) {
 	b := budgetFrom(budgets)
 	var regions []int
 	var nestedOR []bool
 	regionID := 0
-	var walk func(*Expression, int, bool, bool)
-	walk = func(node *Expression, inheritedRegion int, grouped, negated bool) {
+	compoundRisk := false
+	var walk func(*Expression, int, bool, bool, bool, bool)
+	walk = func(node *Expression, inheritedRegion int, grouped, negated, underAND, activeOR bool) {
 		b.step(1)
 		if node == nil {
 			return
@@ -130,7 +132,7 @@ func expressionORRegions(expression *Expression, budgets ...*parseBudget) ([]int
 		if node.Kind == ExpressionNot {
 			for _, child := range node.Children {
 				b.step(1)
-				walk(child, inheritedRegion, grouped, !negated)
+				walk(child, inheritedRegion, grouped, !negated, underAND, activeOR)
 			}
 			return
 		}
@@ -138,7 +140,7 @@ func expressionORRegions(expression *Expression, budgets ...*parseBudget) ([]int
 			// Threshold predicates cannot be represented by the flat projection.
 			for _, child := range node.Children {
 				b.step(1)
-				walk(child, 0, true, negated)
+				walk(child, 0, true, negated, false, false)
 			}
 			return
 		}
@@ -153,13 +155,33 @@ func expressionORRegions(expression *Expression, budgets ...*parseBudget) ([]int
 			}
 			childGrouped = grouped
 		}
+		// Unary Boolean wrappers are transparent to this independent risk signal.
+		meaningful := 0
 		for _, child := range node.Children {
 			b.step(1)
-			walk(child, childRegion, childGrouped, negated)
+			if child != nil {
+				meaningful++
+				if meaningful == 2 {
+					break
+				}
+			}
+		}
+		childUnderAND, childActiveOR := underAND, activeOR
+		if meaningful >= 2 {
+			if effectiveOR {
+				childActiveOR = activeOR || underAND
+			} else {
+				compoundRisk = compoundRisk || activeOR
+				childUnderAND, childActiveOR = true, false
+			}
+		}
+		for _, child := range node.Children {
+			b.step(1)
+			walk(child, childRegion, childGrouped, negated, childUnderAND, childActiveOR)
 		}
 	}
-	walk(expression, 0, false, false)
-	return regions, nestedOR
+	walk(expression, 0, false, false, false, false)
+	return regions, nestedOR, compoundRisk
 }
 
 func hasUnrepresentedGroupedOR(conditions []Condition, regions []int, nestedOR []bool, budgets ...*parseBudget) bool {
