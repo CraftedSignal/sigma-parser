@@ -45,8 +45,8 @@
     ".github/real-query-corpus.json": "aa7f982f8a28f33aa95e3ae21d1905aa2283138a569f3d01c46b6ec657ece337",
     "extractor.go": "8be1f9376f09a6e080d8de338c7b22fd9b967ca05c4c06d6fa304a5891f31039",
     "semantic.go": "3fa6046ddac98d703fc0b60ad519d991ea3b1ad3ce0937d63fcb29ae466c5908",
-    "detection_reuse_test.go": "4f1359d7211733a8c253bcfdc8c0fc1a0623bb024f03e4550ff6dec62bdea6a7",
-    "detection_expression_test.go": "4cc1fa3ac10d3e3a92d2488e27aa02602c904f244004b9e92a766b286e1c9bee"
+    "detection_reuse_test.go": "8d302bb0445091193aba2b2b92103979febf69e6b03165d8a643b520fa3cad06",
+    "detection_expression_test.go": "34b2e4acfe6b6cc4245478987d04abf0619ddb44099e5d2f9d4c4eadb8dcf0f3"
   },
   "capabilities": [
     {

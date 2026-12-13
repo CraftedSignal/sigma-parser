@@ -247,11 +247,15 @@ func TestDetectionNestedOperandIndependence(t *testing.T) {
 				t.Fatalf("parse: %+v", q)
 			}
 			conditions := []*Condition{&q.Conditions[0], q.Expression.Condition, &q.Detections[0].Conditions[0], q.Detections[0].Expression.Condition}
-			expected := make([]Condition, len(conditions))
 			for i, c := range conditions {
-				expected[i] = cloneSemanticCondition(*c)
-			}
-			for i, c := range conditions {
+				snapshots := make([]string, len(conditions))
+				for j, other := range conditions {
+					data, err := json.Marshal(other)
+					if err != nil {
+						t.Fatal(err)
+					}
+					snapshots[j] = string(data)
+				}
 				sentinel := fmt.Sprintf("view-%d", i)
 				switch tc.name {
 				case "wildcard":
@@ -259,22 +263,35 @@ func TestDetectionNestedOperandIndependence(t *testing.T) {
 						t.Fatal("missing wildcard")
 					}
 					c.WildcardValue.Tokens[0].Kind = sentinel
-					expected[i].WildcardValue.Tokens[0].Kind = sentinel
+					if c.WildcardValue.Tokens[0].Kind != sentinel {
+						t.Fatal("wildcard mutation failed")
+					}
 				case "binary":
 					if c.BinaryValue == nil || len(c.BinaryValue.Tokens) == 0 {
 						t.Fatal("missing binary tokens")
 					}
 					c.BinaryValue.Tokens[0].Kind = sentinel
-					expected[i].BinaryValue.Tokens[0].Kind = sentinel
+					if c.BinaryValue.Tokens[0].Kind != sentinel {
+						t.Fatal("binary mutation failed")
+					}
 				case "expansion":
 					if c.Expansion == nil || len(c.Expansion.Modifiers) == 0 {
 						t.Fatal("missing expansion")
 					}
 					c.Expansion.Modifiers[0] = sentinel
-					expected[i].Expansion.Modifiers[0] = sentinel
+					if c.Expansion.Modifiers[0] != sentinel {
+						t.Fatal("expansion mutation failed")
+					}
 				}
 				for j, other := range conditions {
-					if !reflect.DeepEqual(*other, expected[j]) {
+					if j == i {
+						continue
+					}
+					data, err := json.Marshal(other)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if string(data) != snapshots[j] {
 						t.Fatalf("mutation of view %d changed view %d", i, j)
 					}
 				}
