@@ -278,11 +278,15 @@ and invalid conditions set it; unused malformed selectors, warnings, and errors
 confined to aggregation do not. `Errors` must still be checked for overall rule
 validity; a false flag only describes detection-predicate completeness.
 `Conditions` and `SemanticDetection.Conditions` are legacy flat projections;
-their `LogicalOp` fields cannot reconstruct arbitrary grouping. Consumers that
-need the full detection logic should use the root expression. When grouped OR
-or threshold semantics cannot be represented by the flat conditions without
-changing their meaning, `ParseResult.Warnings` and `SemanticQuery.Warnings`
-report that loss.
+their `LogicalOp` fields cannot reconstruct arbitrary grouping. Use the root
+`Expression` for the whole predicate and each `SemanticDetection.Expression`
+for that named selection, including selections unused by the root condition.
+A selection's `ExpressionIncomplete` marks its expression as partial or
+unavailable. `ConditionsMayLoseGrouping` marks structural risk in that
+selection's flat projection; the named warning directs consumers to its
+expression. This flag indicates risk, not proof of unequal Boolean meaning.
+The root projection has its own grouping warning in `ParseResult.Warnings`
+and `SemanticQuery.Warnings`.
 
 Flat condition grouping and deduplication preserve the exact authored field
 name, including case. This can produce more conditions than earlier versions

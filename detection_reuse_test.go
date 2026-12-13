@@ -13,7 +13,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func TestAnalyzeQueryOriginalDriverList(t *testing.T) {
+func originalDriverSource(t *testing.T) ([]byte, []string) {
+	t.Helper()
 	data, err := os.ReadFile("testdata/corpus/windows/driver_load/driver_load_win_vuln_drivers.yml")
 	if err != nil {
 		t.Fatal(err)
@@ -42,17 +43,34 @@ func TestAnalyzeQueryOriginalDriverList(t *testing.T) {
 	if len(expected) != 4432 {
 		t.Fatalf("unexpected unique authored values: %d", len(expected))
 	}
-	got := AnalyzeQuery(string(data))
+	return data, expected
+}
+
+func TestAnalyzeQueryOriginalDriverList(t *testing.T) {
+	data, expected := originalDriverSource(t)
+	assertOriginalDriverResult(t, AnalyzeQuery(string(data)), expected)
+}
+
+func TestAnalyzeQueryOriginalDriverDefaultBudgetMeasurement(t *testing.T) {
+	data, expected := originalDriverSource(t)
+	budget := newParseBudget(context.Background(), defaultParseLimits())
+	got := analyzeQuery(string(data), budget)
+	t.Logf("largest budget: nodes=%d conditions=%d output_bytes=%d work=%d", budget.nodes, budget.conditions, budget.outputBytes, budget.work)
+	assertOriginalDriverResult(t, got, expected)
+}
+
+func assertOriginalDriverResult(t *testing.T, got *SemanticQuery, expected []string) {
+	t.Helper()
 	if got == nil || len(got.Errors) != 0 || got.ExpressionIncomplete {
 		t.Fatalf("original rule rejected: %+v", got)
 	}
 	if got.Title != "Vulnerable Driver Load" || got.Status != "test" || got.Level != "high" || got.LogSource == nil || got.LogSource.Product != "windows" || got.LogSource.Category != "driver_load" {
 		t.Fatalf("metadata lost: %+v", got)
 	}
-	if got.ConditionExpression == nil || got.ConditionExpression.Operator != "ref" || got.ConditionExpression.Selector != "selection" || len(got.Detections) != 1 || got.Detections[0].Name != "selection" || len(got.Detections[0].Conditions) != 1 || len(got.Conditions) != 1 || got.Expression == nil || got.Expression.Kind != ExpressionCondition || got.Expression.Condition == nil {
+	if got.ConditionExpression == nil || got.ConditionExpression.Operator != "ref" || got.ConditionExpression.Selector != "selection" || len(got.Detections) != 1 || got.Detections[0].Name != "selection" || len(got.Detections[0].Conditions) != 1 || got.Detections[0].ExpressionIncomplete || got.Detections[0].Expression == nil || got.Detections[0].Expression.Kind != ExpressionCondition || got.Detections[0].Expression.Condition == nil || len(got.Conditions) != 1 || got.Expression == nil || got.Expression.Kind != ExpressionCondition || got.Expression.Condition == nil {
 		t.Fatal("selector or expression topology lost")
 	}
-	for name, c := range map[string]Condition{"flat": got.Conditions[0], "expression": *got.Expression.Condition, "detection": got.Detections[0].Conditions[0]} {
+	for name, c := range map[string]Condition{"flat": got.Conditions[0], "expression": *got.Expression.Condition, "detection": got.Detections[0].Conditions[0], "detection expression": *got.Detections[0].Expression.Condition} {
 		if c.Field != "Hashes" || c.Operator != "contains" || c.Value != expected[0] || !reflect.DeepEqual(c.Alternatives, expected) {
 			t.Errorf("%s lost authored values or condition metadata: field=%s operator=%s alternatives=%d", name, c.Field, c.Operator, len(c.Alternatives))
 		}
