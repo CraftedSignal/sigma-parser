@@ -571,6 +571,12 @@ func ExtractConditions(yamlContent string) *ParseResult
 func ExtractFile(yamlContent string) *File
 ```
 
+## Building
+
+Bare `make` and `make build` compile the root Go module without running tests.
+Bare `make` previously ran the race suite; explicit `make test` and `make all`
+preserve that test behavior.
+
 ## Testing
 
 ```bash

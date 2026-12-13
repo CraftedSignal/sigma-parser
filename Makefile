@@ -1,6 +1,11 @@
-.PHONY: all test lint fmt clean
+.DEFAULT_GOAL := build
+
+.PHONY: all build test lint fmt clean
 
 all: test
+
+build:
+	GOWORK=off go build -mod=readonly ./...
 
 test:
 	go test -v -race ./...
