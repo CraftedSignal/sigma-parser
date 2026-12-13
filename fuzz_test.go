@@ -5,6 +5,11 @@ import (
 )
 
 func FuzzSigmaParser(f *testing.F) {
+	// Exercise condition and timeframe source validation in one input.
+	f.Add("title: source\ndetection:\n  selection: {A: x}\n  other: {B: y}\n  timeframe: '1h'\n  condition: [other, !!binary c2VsZWN0aW9u]\n")
+	// Legacy near validates the authored timeframe source before projection.
+	f.Add("title: near\ndetection:\n  selection: {EventID: 1}\n  other: {EventID: 2}\n  timeframe: !!binary MWg=\n  condition: selection | near other\n")
+	f.Add("title: near\ndetection:\n  selection: {EventID: 1}\n  other: {EventID: 2}\n  timeframe: '1h'\n  condition: selection | near other\n")
 	// Invalid result-role compositions remain ordinary diagnostic outcomes.
 	f.Add(modifierRule("  sel: {Timestamp|hour|cased: 12}\n", "sel"))
 	f.Add(modifierRule("  sel: {Timestamp|cased|gt: 12}\n", "sel"))

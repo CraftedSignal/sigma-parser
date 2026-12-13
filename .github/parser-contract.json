@@ -5,9 +5,9 @@
     "go.mod"
   ],
   "evidence_files": {
-    "README.md": "414acd2295db0b2007fe43be6900bed1714bd4497413430caab5697d625911df",
+    "README.md": "f3830a64ab2a7a04a138754098616ab4ddae05f97495aa59d27cdd5261410fac",
     "boolean_semantics_test.go": "32f8b5efce61ea76f5e92d418180d597f95bcebc9a025d5e41f2127050c0ff4c",
-    "resource_limits_test.go": "04599c8d09acedb03991b19492eb2116824544528e53ab37a65fad3542e737a0",
+    "resource_limits_test.go": "19a779d28ed327d1244568eb8f078327e9f81c8f2d169749a21b7f4e31370aaf",
     "condition_structural_differential_test.go": "bb96469f2bc80e26db2ed000ccdcdac36e0d5e1e81b92e4ed8ca0a522593586e",
     "flat_projection_grouping_test.go": "e8380f8f45351ea990b00e20e8ce2a9e5335755fc9219a696c94fc1df22d7b1a",
     ".github/workflows/ci.yml": "87dd49d240b4cd4a4abf4d38c6b291448ac23e4d419ba0335bc4ae0d3f85d13e",
@@ -22,7 +22,7 @@
     "global_filter_truth_oracle_test.go": "793769384f74c6419400b62f50eeb0ae2ef67133678daa30650abe5bb9d6d153",
     "expression_incomplete_test.go": "f4ea288bb199a474d88efeee2672086f2ae4702d7c7794cb96651058b3e1527a",
     "fuzz_failure_test.go": "d776c7c8017f0839402b0de9631d1bac01c124f2718c51c085ca44074d6e345f",
-    "fuzz_test.go": "4666558b3fd3ea30a9b4b5922bbc6e673e206858f431a11762ae1972baece9b5",
+    "fuzz_test.go": "b94495c2c9734c74b729d2b2c1fef50f4eeefa957bd9c45380ddfee67194c07b",
     "docs/superpowers/specs/2026-12-12-modifier-result-types.md": "3088f672de6ed9928a565eac217d5acfd2b65bbe4ece7af0cf040cec0be7d40c",
     "modifier_result_types_test.go": "bf53e4de91f01b2bb3aebb761630b9fd6e215302cbce1d0ae8852e67f54d935d",
     "modifier_result_type_api_test.go": "cccb8e6508b58acce705c91ea646ca6bc2e9368207c8c0136c0301a866654383",
@@ -36,7 +36,11 @@
     "robustness_recovery_test.go": "dc2433bc1430161d37e45bbcdf3aa32ac378c64018f9a9f0ed47b398c05773a9",
     "stress_test.go": "c535866f483596453e3843241a2c49471ba792b063bb34dedf76220ae4a740c3",
     "semantic_recovery_test.go": "7bd5396c939fef8fe28a89987f1c97aec5589d3dde8dfd1dabe5d8d86f6f34bb",
-    "correlation_text_provenance_test.go": "7c2b5ba5a4ff9c61d6726cc001335bd115843dfa37a5a7d27de3485ae2c9dba8"
+    "correlation_text_provenance_test.go": "7c2b5ba5a4ff9c61d6726cc001335bd115843dfa37a5a7d27de3485ae2c9dba8",
+    "sigma_rule.go": "e1a5200bb4a42708307944a7914f09186687df746091350e1ea7a74953a7dd2f",
+    "timeframe_type_test.go": "75f32508dcb3ed98a9ee0275b1b210231f65970a8389af5af32c46f50c187f8f",
+    "yaml_order.go": "5fb49afcdb46c8cc016ef0a835d8d1f0639e69ebe958a2229b6fa2fda837f6b9",
+    "condition_list_types_test.go": "a67cfeb2642d9f0885692c86354dadf27dab3b2cb9735383f180d21f886938e8"
   },
   "capabilities": [
     {
@@ -73,9 +77,9 @@
     },
     {
       "id": "sigma.correlation-aggregation",
-      "contract": "Aggregation and correlation metadata are supported, with V2 preserving multifield value_count and integer percentile options without executing correlation semantics. Explicit names uniquely identify distinct directly referenced target identities per correlation, independent of aliases or ID-authored references; repeated target occurrences retain identity and multiplicity. Required type and timespan values and recognized correlation syntax keys require authored YAML text provenance; validation does not execute correlation semantics.",
+      "contract": "Aggregation and correlation metadata are supported, with V2 preserving multifield value_count and integer percentile options without executing correlation semantics. Explicit names uniquely identify distinct directly referenced target identities per correlation, independent of aliases or ID-authored references; repeated target occurrences retain identity and multiplicity. Required type and timespan values and recognized correlation syntax keys require authored YAML text provenance; validation does not execute correlation semantics. Present legacy detection.timeframe keys and values require authored YAML string provenance for the winning entry; accepted text is retained without full duration validation.",
       "declared_status": "partial",
-      "doc_ref": "README.md:157-212",
+      "doc_ref": "README.md:157-212; README.md:106-111",
       "evidence": [
         {
           "path": "resource_limits_test.go",
@@ -116,6 +120,11 @@
           "path": "correlation_text_provenance_test.go",
           "symbol": "TestCorrelationTextValueMatrix",
           "what_it_asserts": "Finite required-value provenance controls across four public file APIs reject nontext values atomically, alongside recognized-key, merge and alias controls."
+        },
+        {
+          "path": "timeframe_type_test.go",
+          "symbol": "TestTimeframeSourceKeysAliasesAndMergeWinners",
+          "what_it_asserts": "Finite authored key and value tags, aliases and merge-winning entries reject nontext provenance and retain valid strings; separate public near and collection tests cover atomic failure and temporal projection."
         }
       ],
       "evidence_strength": [
@@ -197,9 +206,9 @@
     },
     {
       "id": "sigma.completeness",
-      "contract": "Consumers must inspect Errors and ExpressionIncomplete before treating a recovered predicate as authoritative, and flat projections can lose grouping.",
+      "contract": "Consumers must inspect Errors and ExpressionIncomplete before treating a recovered predicate as authoritative, and flat projections can lose grouping. Winning detection and condition keys, condition strings, and string list items retain authored YAML text provenance; condition sequences require YAML sequence provenance.",
       "declared_status": "partial",
-      "doc_ref": "README.md:247-269; README.md:380-382",
+      "doc_ref": "README.md:247-269; README.md:380-382; README.md:106-115",
       "evidence": [
         {
           "path": "condition_structural_differential_test.go",
@@ -215,6 +224,11 @@
           "path": "expression_incomplete_test.go",
           "symbol": "TestExpressionIncompleteFailuresAndCollection",
           "what_it_asserts": "Failures and collection recovery retain the marker and best-effort data."
+        },
+        {
+          "path": "condition_list_types_test.go",
+          "symbol": "TestDetectionConditionSourcePublicRegression",
+          "what_it_asserts": "Public scalar, list, detection-key and condition-key binary regressions reject source promotion; quoted controls preserve independently expected fields and values. Additional finite alias, merge, collection and compatibility tests cover the same boundary."
         }
       ],
       "evidence_strength": [
@@ -238,6 +252,16 @@
           "path": "resource_limits_test.go",
           "symbol": "TestResourceCancellationReturnsNoPartialResult",
           "what_it_asserts": "Canceled extraction/file/semantic APIs return errors without partial outputs, including cancellation between handwritten stages."
+        },
+        {
+          "path": "resource_limits_test.go",
+          "symbol": "TestTimeframeSourceDiagnosticRespectsOutputBudget",
+          "what_it_asserts": "Timeframe source diagnostics consume output budget and fail without partial conditions."
+        },
+        {
+          "path": "resource_limits_test.go",
+          "symbol": "TestConditionSourceInventoryBudgets",
+          "what_it_asserts": "Condition source diagnostic and list inventory remain bounded under small output, work and node limits with an ample-budget control."
         }
       ],
       "evidence_strength": [

@@ -353,6 +353,9 @@ func tracksEntryKeyTagConflicts(scope yamlScope, key string) bool {
 }
 
 func retainSequenceTags(scope yamlScope, key string) bool {
+	if scope == detectionScope && key == "condition" {
+		return true
+	}
 	if scope == globalFilterScope {
 		return key == "rules"
 	}
