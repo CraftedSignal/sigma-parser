@@ -55,8 +55,11 @@ type SemanticConditionExpression struct {
 
 // SemanticDetection is a named Sigma detection item with resolved modifiers.
 type SemanticDetection struct {
-	Name       string      `json:"name"`
-	Conditions []Condition `json:"conditions,omitempty"`
+	Name                      string              `json:"name"`
+	Conditions                []Condition         `json:"conditions,omitempty"`
+	Expression                *SemanticExpression `json:"expression,omitempty"`
+	ExpressionIncomplete      bool                `json:"expression_incomplete,omitempty"`
+	ConditionsMayLoseGrouping bool                `json:"conditions_may_lose_grouping,omitempty"`
 	// Keyword reports a nonempty, successfully resolved selection whose
 	// predicates all search the full event rather than a named field. This
 	// includes modifier-only keyword mappings.
@@ -97,7 +100,8 @@ func analyzeQuery(ruleYAML string, b *parseBudget) *SemanticQuery {
 		return semanticFromExtraction(result, b)
 	}
 	var outcomes []ruleResolution
-	semantic := semanticFromExtraction(extractConditionsFromRulesOwned(rules, &outcomes, b), b)
+	parsed := extractConditionsFromRulesOwned(rules, &outcomes, b)
+	semantic := semanticFromExtractionOwned(parsed, b)
 	enrichSemanticQueryFromResolutions(semantic, outcomes, b)
 	return semantic
 }
@@ -106,12 +110,27 @@ func analyzeQuery(ruleYAML string, b *parseBudget) *SemanticQuery {
 // parser-owned semantic model.
 func semanticFromExtraction(result *ParseResult, budgets ...*parseBudget) *SemanticQuery {
 	b := budgetFrom(budgets)
+	return semanticFromExtractionMode(result, false, b)
+}
+
+func semanticFromExtractionOwned(result *ParseResult, b *parseBudget) *SemanticQuery {
+	return semanticFromExtractionMode(result, true, b)
+}
+
+func semanticFromExtractionMode(result *ParseResult, owned bool, b *parseBudget) *SemanticQuery {
 	if result == nil {
 		return nil
 	}
+	var expression *SemanticExpression
+	if owned {
+		expression = semanticExpressionConsume(result.Expression, b)
+		result.Expression = nil
+	} else {
+		expression = semanticExpressionFromParseExpression(result.Expression, b)
+	}
 	return &SemanticQuery{
 		Conditions:           cloneSemanticConditions(result.Conditions, b),
-		Expression:           semanticExpressionFromParseExpression(result.Expression, b),
+		Expression:           expression,
 		ExpressionIncomplete: result.ExpressionIncomplete,
 		GroupByFields:        cloneSemanticStrings(result.GroupByFields, b),
 		ComputedFields:       cloneSemanticStringMap(result.ComputedFields, b),
@@ -165,6 +184,14 @@ func enrichSemanticQueryFromResolutions(semantic *SemanticQuery, outcomes []rule
 			}
 			scopeSemanticCondition(expression, prefix, b)
 		}
+		for _, detection := range detections {
+			if detection.ConditionsMayLoseGrouping {
+				warning := fmt.Sprintf("detection %q flat conditions may lose grouping; use its expression", detection.Name)
+				b.output(len(warning))
+				b.node(1)
+				semantic.Warnings = append(semantic.Warnings, warning)
+			}
+		}
 		b.node(len(detections))
 		semantic.Detections = append(semantic.Detections, detections...)
 		if expression != nil {
@@ -208,6 +235,68 @@ func semanticExpressionFromParseExpression(expression *Expression, budgets ...*p
 		}
 	}
 	return semantic
+}
+
+// semanticExpressionConsume transfers only an exclusively owned private parse tree.
+func semanticExpressionConsume(expression *Expression, b *parseBudget) *SemanticExpression {
+	b.step(1)
+	b.node(1)
+	defer b.enter()()
+	if expression == nil {
+		return nil
+	}
+	semantic := &SemanticExpression{Kind: expression.Kind, Threshold: expression.Threshold, Condition: expression.Condition}
+	expression.Condition = nil
+	for _, child := range expression.Children {
+		if converted := semanticExpressionConsume(child, b); converted != nil {
+			semantic.Children = append(semantic.Children, converted)
+		}
+	}
+	expression.Children = nil
+	return semantic
+}
+
+// Mixed nested operators may lose grouping when flattened. Negation merely
+// swaps AND/OR under De Morgan and therefore preserves this test.
+func detectionGroupingRisk(expression *Expression, parent ExpressionKind, negated bool, b *parseBudget) bool {
+	b.step(1)
+	defer b.enter()()
+	if expression == nil {
+		return false
+	}
+	switch expression.Kind {
+	case ExpressionCondition:
+		return false
+	case ExpressionThreshold:
+		return true
+	case ExpressionNot:
+		for _, child := range expression.Children {
+			if detectionGroupingRisk(child, parent, !negated, b) {
+				return true
+			}
+		}
+		return false
+	case ExpressionAnd, ExpressionOr:
+		kind := expression.Kind
+		if negated {
+			if kind == ExpressionAnd {
+				kind = ExpressionOr
+			} else {
+				kind = ExpressionAnd
+			}
+		}
+		if parent != "" && parent != kind {
+			return true
+		}
+		for _, child := range expression.Children {
+			if detectionGroupingRisk(child, kind, negated, b) {
+				return true
+			}
+		}
+		return false
+	default:
+		return true
+	}
 }
 
 func semanticConditionExpressionFromCondNode(node condNode, budgets ...*parseBudget) *SemanticConditionExpression {
@@ -280,9 +369,12 @@ func semanticDetectionsFromItems(items map[string]*detectionItem, budgets ...*pa
 			continue
 		}
 		out = append(out, SemanticDetection{
-			Name:       item.name,
-			Conditions: cloneSemanticConditions(item.conditions, b),
-			Keyword:    item.isKeyword,
+			Name:                      item.name,
+			Conditions:                cloneSemanticConditions(item.conditions, b),
+			Expression:                semanticExpressionFromParseExpression(item.expr, b),
+			ExpressionIncomplete:      item.incomplete,
+			ConditionsMayLoseGrouping: detectionGroupingRisk(item.expr, "", false, b),
+			Keyword:                   item.isKeyword,
 		})
 	}
 	return out

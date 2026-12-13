@@ -5,7 +5,7 @@
     "go.mod"
   ],
   "evidence_files": {
-    "README.md": "16b8622184eab7484e3ec05c72129ec7aa9766d5f6c4c5e322bcacfd08b1478e",
+    "README.md": "87f567c9cf7d53184bc385e4282f55f0192cfceb3241a10200fdd35bd5468951",
     "boolean_semantics_test.go": "32f8b5efce61ea76f5e92d418180d597f95bcebc9a025d5e41f2127050c0ff4c",
     "resource_limits_test.go": "19a779d28ed327d1244568eb8f078327e9f81c8f2d169749a21b7f4e31370aaf",
     "condition_structural_differential_test.go": "bb96469f2bc80e26db2ed000ccdcdac36e0d5e1e81b92e4ed8ca0a522593586e",
@@ -44,8 +44,9 @@
     "compatibility_report_test.go": "7c50885f6727c216dbd1ddaf137fe8b2e62384ad811b3dae5a167fd938a26999",
     ".github/real-query-corpus.json": "aa7f982f8a28f33aa95e3ae21d1905aa2283138a569f3d01c46b6ec657ece337",
     "extractor.go": "8be1f9376f09a6e080d8de338c7b22fd9b967ca05c4c06d6fa304a5891f31039",
-    "semantic.go": "82805ca900da0d500e1757f0b410e88d860915129528bba0cc83d0364821d8cb",
-    "detection_reuse_test.go": "811d2966c1d1003f98382cb17d09aedaa7f7e227f7f2ffbcae747cc6ce415969"
+    "semantic.go": "3fa6046ddac98d703fc0b60ad519d991ea3b1ad3ce0937d63fcb29ae466c5908",
+    "detection_reuse_test.go": "8947e0f40fc86171805b193d7658a100a1155b6a31966c869b69fe4f80ffbd3e",
+    "detection_expression_test.go": "3f90e9b3ef13d75afb7a9e26ef584a6706a6617e956c5386fa64f8682728844c"
   },
   "capabilities": [
     {
