@@ -10,7 +10,7 @@
     "resource_limits_test.go": "19a779d28ed327d1244568eb8f078327e9f81c8f2d169749a21b7f4e31370aaf",
     "condition_structural_differential_test.go": "bb96469f2bc80e26db2ed000ccdcdac36e0d5e1e81b92e4ed8ca0a522593586e",
     "flat_projection_grouping_test.go": "1f7056fb59b3899f8464f0981c7785d294fb5abcc360927eb1ac5c113653c04b",
-    ".github/workflows/ci.yml": "9246a2b8584a970a0d97ff0f27f705a89145461120a37893bf9ad0efd2be1ee0",
+    ".github/workflows/ci.yml": "ecc7f833fceaa066c84ea55992c93561f5ccc00e6e8252aaaff51ab37c0a12d5",
     ".github/workflows/sigmahq-conformance.yml": "03274bbeae6a439a5df6ec3aea5b286c81935daea70664c8a7404e3264429efe",
     ".github/workflows/release.yml": "67a5a552e6dee6de13aaecaa27b2a7f94135acfcf84d32491305e99a417b11ad",
     ".github/workflows/fuzz.yml": "dd0a0c2b93c002887831f0124cb014d59a53c8e82719b4c70b5cb14f2765b29e",
