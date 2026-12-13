@@ -42,7 +42,10 @@
     "yaml_order.go": "5fb49afcdb46c8cc016ef0a835d8d1f0639e69ebe958a2229b6fa2fda837f6b9",
     "condition_list_types_test.go": "a67cfeb2642d9f0885692c86354dadf27dab3b2cb9735383f180d21f886938e8",
     "compatibility_report_test.go": "7c50885f6727c216dbd1ddaf137fe8b2e62384ad811b3dae5a167fd938a26999",
-    ".github/real-query-corpus.json": "aa7f982f8a28f33aa95e3ae21d1905aa2283138a569f3d01c46b6ec657ece337"
+    ".github/real-query-corpus.json": "aa7f982f8a28f33aa95e3ae21d1905aa2283138a569f3d01c46b6ec657ece337",
+    "extractor.go": "8be1f9376f09a6e080d8de338c7b22fd9b967ca05c4c06d6fa304a5891f31039",
+    "semantic.go": "82805ca900da0d500e1757f0b410e88d860915129528bba0cc83d0364821d8cb",
+    "detection_reuse_test.go": "811d2966c1d1003f98382cb17d09aedaa7f7e227f7f2ffbcae747cc6ce415969"
   },
   "capabilities": [
     {
@@ -231,6 +234,11 @@
           "path": "condition_list_types_test.go",
           "symbol": "TestDetectionConditionSourcePublicRegression",
           "what_it_asserts": "Public scalar, list, detection-key and condition-key binary regressions reject source promotion; quoted controls preserve independently expected fields and values. Additional finite alias, merge, collection and compatibility tests cover the same boundary."
+        },
+        {
+          "path": "detection_reuse_test.go",
+          "symbol": "TestReusedResolutionKeepsSelectionsAndIndependentCopies",
+          "what_it_asserts": "Selected and unused detections survive request-local reuse; independently mutated semantic projections and captured alternatives do not alias."
         }
       ],
       "evidence_strength": [
@@ -264,6 +272,16 @@
           "path": "resource_limits_test.go",
           "symbol": "TestConditionSourceInventoryBudgets",
           "what_it_asserts": "Condition source diagnostic and list inventory remain bounded under small output, work and node limits with an ample-budget control."
+        },
+        {
+          "path": "detection_reuse_test.go",
+          "symbol": "TestReusedResolutionChargesDetectionCopies",
+          "what_it_asserts": "Retained-resolution semantic detection copies consume shared node and output budgets; exhausted ceilings fail and sufficient budgets pass."
+        },
+        {
+          "path": "detection_reuse_test.go",
+          "symbol": "TestOriginalDriverSharedBudgetMeasurement",
+          "what_it_asserts": "The original large driver list completes through the guarded semantic path under unchanged default budgets; this is one bounded input, not general corpus or execution coverage."
         }
       ],
       "evidence_strength": [
