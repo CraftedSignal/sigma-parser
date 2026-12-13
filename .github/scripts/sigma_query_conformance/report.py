@@ -82,14 +82,17 @@ def _status(row):
     expression = raw.get('expression' if semantic else 'Expression')
     conditions = raw.get('conditions' if semantic else 'Conditions') or []
     count = row['condition_count']
+    if type(conditions) is not list: return False
     if isinstance(count, Number):
-        count = int(count.lexeme) if count.lexeme.isdecimal() else None
+        count_matches = count.lexeme == str(len(conditions))
+    else:
+        count_matches = type(count) is int and count == len(conditions)
     if type(errors) is not list or any(type(e) is not str for e in errors) or type(conditions) is not list:
         return False
     return (row['internal_failure'] is False and not any(e.startswith('panic during parsing: ') for e in errors) and
             row['errors'] == errors and type(incomplete) is bool and
             row['expression_incomplete'] is incomplete and row['expression_present'] is (expression is not None) and
-            type(count) is int and count == len(conditions) and row['correctness'] == 'unverified' and
+            count_matches and row['correctness'] == 'unverified' and
             row['consumption'] == 'unverified' and row['expectation_id'] is None and
             row['evidence_refs'] == ['sigma_rule.go:parseSigmaRules', 'aggregation.go:parseNear'])
 
@@ -175,6 +178,26 @@ def _warning_state(expected, actual, root_check, detection_checks):
     return 'proved' if subjects == expected_subjects else 'failed'
 
 
+def _measure_owner(root):
+    """Iteratively measure expression nodes, atom payload bytes, and depth."""
+    nodes = payload_bytes = maximum_depth = 0
+    stack = [(root, 1)]
+    while stack:
+        node, depth = stack.pop()
+        nodes += 1
+        maximum_depth = max(maximum_depth, depth)
+        if node['kind'] == 'condition':
+            values = list(node['row']['atoms'])
+            while values:
+                value = values.pop()
+                if isinstance(value, tuple): values.extend(value)
+                elif isinstance(value, str): payload_bytes += len(value.encode('utf-8'))
+                else: payload_bytes += len(str(value).encode('utf-8'))
+        else:
+            stack.extend((child, depth + 1) for child in node['children'])
+    return {'node_count':nodes, 'payload_bytes':payload_bytes, 'max_depth':maximum_depth}
+
+
 def compare_cell(expected, row, capture_verified=False):
     d = {name: 'unproven' for name in DIMENSIONS}; reasons = []
     try: validate_wrapper(row)
@@ -192,6 +215,9 @@ def compare_cell(expected, row, capture_verified=False):
         return {'dimensions':d, 'reasons':['identity_mismatch']}
     try:
         actual = project(row['raw_result'], api)
+        owner_metrics = {'root':_measure_owner(actual['expression'])}
+        if api == 'AnalyzeQuery':
+            owner_metrics['detections'] = {name:_measure_owner(det['expression']) for name,det in actual['detections'].items()}
         d['typed_root_predicate'] = 'proved' if canonical(graph(actual['expression'])) == canonical(_source_graph(expected['resolved_predicate'])) else 'failed'
         metadata = dict(actual['metadata'])
         if metadata['logsource'] is None: metadata['logsource'] = {'category':'','product':'','service':''}
@@ -215,6 +241,8 @@ def compare_cell(expected, row, capture_verified=False):
         d['all_exposed_predicate_projections'] = 'failed' if 'failed' in verdicts else 'unproven' if 'unproven' in verdicts else 'proved'
         d['warning_truth'] = _warning_state(expected, actual, root_check, checks)
         reasons.extend(x['reason'] for x in [root_check, *checks.values()] if x['verdict'] != 'proved')
+    except RecursionError:
+        reasons.append('recursion_depth_unproven')
     except (ValueError, KeyError, TypeError) as error:
         d['typed_root_predicate'] = 'failed'
         reasons.append('invalid_actual_or_expected: ' + str(error))
@@ -222,7 +250,8 @@ def compare_cell(expected, row, capture_verified=False):
     result = {'dimensions': d, 'reasons': sorted(set(reasons))}
     if 'root_check' in locals():
         result['witness_refs'] = [{'owner':'root', **root_check}] + [{'owner':name, **check_result} for name, check_result in sorted(checks.items())]
-    if 'actual' in locals(): result['actual_facts'] = actual
+    if 'actual' in locals() and 'recursion_depth_unproven' not in reasons: result['actual_facts'] = actual
+    if 'owner_metrics' in locals(): result['owner_metrics'] = owner_metrics
     return result
 
 
@@ -307,6 +336,14 @@ def matrix_report(population, expectations, rows, capture_verified):
                 ds = {d:'unproven' for d in DIMENSIONS}
                 ds['native_capture_and_status'] = ('proved' if integrity_valid else 'unproven') if _status(row) else 'failed'
                 cell = {'dimensions':ds,'reasons':['outside_fixed_family']}
+            try:
+                json.dumps(cell, ensure_ascii=False)
+            except RecursionError:
+                cell.pop('actual_facts', None)
+                cell.pop('witness_refs', None)
+                for name in ('typed_root_predicate','all_exposed_predicate_projections'):
+                    if cell['dimensions'][name] != 'failed': cell['dimensions'][name] = 'unproven'
+                cell['reasons'].append('serialization_depth_unproven')
             ds = cell['dimensions']
             if (pop['case_id'],api) in invalid_keys:
                 ds['native_capture_and_status'] = 'failed'
@@ -363,7 +400,7 @@ def parse_native_lines(data):
             try: validate_wrapper(row)
             except (ValueError, TypeError): reason = 'invalid_wrapper'
             rows.append(row); lines.append(line)
-        except (ValueError, TypeError): reason = 'invalid_json'
+        except (ValueError, TypeError, RecursionError): reason = 'invalid_json'
         if reason:
             quarantine.append({'line_index':index, 'sha256':digest(line),
                                'raw_base64':base64.b64encode(line).decode('ascii'), 'reason':reason})

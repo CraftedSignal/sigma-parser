@@ -1,7 +1,6 @@
 """Check flat projections against their owning expression's region trace."""
 
 from collections import Counter, defaultdict, deque
-import heapq
 from .boolean import canonical
 
 
@@ -86,116 +85,145 @@ def _structural_risk(node, parent=None, negative=False):
 
 
 def check(expression, rows, risk):
-    """Check complete-row witnesses, retaining indexed region work counters."""
+    """Use streamed lossless region witnesses or whole-row erasure certificates."""
     if type(risk) is not bool: raise ValueError('risk must be Boolean')
+    work = {'candidate_visits':0, 'candidate_regions':0, 'membership_tests':0,
+            'posting_advances':0, 'inspected_containers':0, 'certificate_members':0,
+            'peak_cache_entries':0, 'peak_witness_entries':0}
+    def result(verdict, reason, pointers=(), **extra):
+        return {'verdict':verdict, 'reason':reason, 'pointers':sorted(set(pointers)), 'work':dict(work), **extra}
     try:
         lossless = canonical(graph(expression)) == canonical(_flat_graph(rows))
-    except (ValueError, TypeError):
-        return {'verdict':'failed', 'reason':'invalid_graph', 'pointers':[], 'work':{'candidate_visits':0}}
-    # Expanded rows are allowed only for a separately established lossless
-    # graph. Erasure witnesses must retain complete original containers.
-    trace = _trace(expression, lossless)
+    except (ValueError, TypeError): return result('failed','invalid_graph')
+    trace = _trace(expression, False)
+    work['trace_rows'] = len(trace)
+    def key(item):
+        return (item['negated'], item['family'], frozenset(item['atoms']))
     postings = defaultdict(deque)
-    regions = defaultdict(set)
+    region_sets = defaultdict(set)
+    region_lists = defaultdict(list)
+    exact = defaultdict(list)
     for i, item in enumerate(trace):
+        exact[key(item)].append(i)
         for atom in set(item['atoms']):
-            key = (item['negated'], item['family'], atom)
-            postings[(item['region'], *key)].append(i)
-            regions[key].add(item['region'])
-    used = set(); assignments = []; caches = {}; candidate_visits = 0
-
-    def active(region, key, row_atoms):
-        nonlocal candidate_visits
-        chosen = set()
-        for atom in row_atoms:
-            posting = postings[(region, *key, atom)]
-            while posting and posting[0] in used:
-                posting.popleft(); candidate_visits += 1
-            if not posting:
-                regions[(*key, atom)].discard(region)
-                return None
-            idx = posting[0]
-            # A compacted source container is indivisible in an erasure trace.
-            if not set(trace[idx]['atoms']).issubset(row_atoms): return None
-            chosen.add(idx)
-        if key[0] and len(row_atoms) > 1:
-            if len(chosen) != 1: return None
-            item = trace[next(iter(chosen))]
-            if not item['existing_group'] or set(item['atoms']) != row_atoms: return None
-        return sorted(chosen)
-
-    def candidates(key, atoms):
-        nonlocal candidate_visits
-        group_key = (*key, frozenset(atoms))
-        if group_key not in caches:
-            lists = [regions[(*key, atom)] for atom in atoms]
+            index = (item['region'], item['negated'], item['family'], atom)
+            postings[index].append(i)
+            member_key = (item['negated'],item['family'],atom)
+            if item['region'] not in region_sets[member_key]:
+                region_sets[member_key].add(item['region'])
+                region_lists[member_key].append(item['region'])
+    # Lists are immutable throughout streamed membership tests.
+    cache = {}
+    def group_valid(row):
+        ordered_atoms = tuple(dict.fromkeys(row['atoms'])); atoms = frozenset(ordered_atoms); group = key(row)
+        if group in cache: return cache[group][:2]
+        if not atoms or (len(atoms)>1 and not _compatible(tuple(atoms))):
+            answer = (False, None)
+        elif row['negated'] and len(atoms)>1:
+            entries = exact.get(group, ())
+            answer = (bool(entries), trace[entries[0]]['path'] if entries else None)
+        else:
+            lists = [region_lists.get((row['negated'],row['family'],a), ()) for a in ordered_atoms]
             smallest = min(lists, key=len)
-            heap = []
+            witness = None
             for region in smallest:
-                candidate_visits += 1
-                if all(region in group for group in lists):
-                    indices = active(region, key, atoms)
-                    if indices: heapq.heappush(heap, (indices[0], region))
-            caches[group_key] = heap
-        return caches[group_key]
+                work['candidate_regions'] += 1; work['candidate_visits'] += 1
+                ok = True
+                for atom in ordered_atoms:
+                    work['membership_tests'] += 1
+                    if region not in region_sets[(row['negated'],row['family'],atom)]:
+                        ok = False; break
+                if ok:
+                    witness = trace[postings[(region,row['negated'],row['family'],ordered_atoms[0])][0]]['path']
+                    break
+            answer = (witness is not None, witness)
+        cache[group] = (*answer, row['path'])
+        work['peak_cache_entries'] = max(work['peak_cache_entries'], len(cache))
+        work['peak_witness_entries'] = max(work['peak_witness_entries'], len(cache))
+        return answer
+    if lossless:
+        for row in rows:
+            valid, witness = group_valid(row)
+            if not valid: return result('failed','unmatched_or_cross_region',[row['path']])
+        source_counts = Counter(key(item) for item in trace)
+        output_counts = Counter(key(row) for row in rows)
+        output_atoms = Counter((row['negated'],row['family'],atom) for row in rows for atom in set(row['atoms']))
+        connectors = {item['connector'] for item in trace if item['connector']}
+        mixed_dedup = connectors == {'AND','OR'} and any(count > 1 and (output_atoms[(k[0],k[1],next(iter(k[2])))] if len(k[2]) == 1 else output_counts[k]) < count for k,count in source_counts.items())
+        if mixed_dedup and not risk: return result('failed','missing_grouping_risk')
+        return result('proved','lossless',risk_possible=_structural_risk(expression) or mixed_dedup,
+                      region_witnesses=[{'flat_pointer':flat, 'region_pointer':witness} for valid,witness,flat in cache.values()])
 
-    def pop_active(heap, key, atoms):
-        nonlocal candidate_visits
-        while heap:
-            position, region = heapq.heappop(heap); candidate_visits += 1
-            indices = active(region, key, atoms)
-            if indices is None: continue
-            if indices[0] != position:
-                heapq.heappush(heap, (indices[0], region)); continue
-            return position, region, indices
-        return None
-
-    def result(verdict, reason, pointers=(), **extra):
-        return {'verdict':verdict, 'reason':reason, 'pointers':sorted(set(pointers)),
-                'work':{'candidate_visits':candidate_visits, 'trace_rows':len(trace)}, **extra}
-
+    used = [False] * len(trace); cursor = 0; completed = {}; certificates = []
     future = Counter(atom for row in rows for atom in set(row['atoms']))
-    for row in rows:
-        atoms = frozenset(row['atoms'])
-        for atom in atoms: future[atom] -= 1
-        if not atoms: return result('failed','empty_row',[row['path']])
-        if len(atoms) > 1 and not _compatible(tuple(atoms)):
+    omitted = []
+    def advance_cursor():
+        nonlocal cursor
+        while cursor < len(trace) and used[cursor]: cursor += 1
+    def impossible(container, target):
+        # If omitted members cannot occur in this or any later flat row,
+        # splitting this whole group is a definite loss.
+        return any(atom not in target and future[atom] == 0 for atom in container['atoms'])
+    for row_index, row in enumerate(rows):
+        target = frozenset(row['atoms'])
+        for atom in target: future[atom] -= 1
+        if not target or (len(target)>1 and not _compatible(tuple(target))):
             return result('failed','incompatible_group',[row['path']])
-        key = (row['negated'], row['family'])
-        heap = candidates(key, atoms)
-        choice = pop_active(heap, key, atoms)
-        if choice is None: return result('failed','unmatched_or_cross_region',[row['path']])
-        if not lossless:
-            other = pop_active(heap, key, atoms)
-            if other is not None:
-                equivalent_whole_rows = (len(atoms) > 1 and len(choice[2]) == len(other[2]) == 1 and
-                    trace[choice[0]]['existing_group'] and trace[other[0]]['existing_group'] and
-                    frozenset(trace[choice[0]]['atoms']) == atoms and
-                    frozenset(trace[other[0]]['atoms']) == atoms and
-                    not any(future[a] for a in atoms))
-                if not equivalent_whole_rows:
-                    pointers = [trace[choice[0]]['path'], trace[other[0]]['path'], row['path']]
-                    return result('unproven','ambiguous_region_assignment',pointers)
-        position, region, indices = choice
-        used.update(indices)
-        # The region may still contain further occurrences of this same group.
-        heapq.heappush(heap, (position, region))
-        assignments.append((position, row))
-    seen = set()
-    for i, item in enumerate(trace):
-        key = (item['negated'], item['family'], frozenset(item['atoms']))
-        if i not in used and key not in seen:
-            return result('failed','distinct_predicate_missing',[item['path']])
-        seen.add(key)
-    if any(a[0] >= b[0] for a,b in zip(assignments, assignments[1:])) and not lossless:
-        return result('failed','trace_order')
-    if not lossless:
-        for i, (position, row) in enumerate(assignments):
-            if row['connector'] != ('' if i == 0 else trace[position]['connector']):
-                return result('failed','trace_connector',[row['path']])
-        if not risk: return result('failed','missing_grouping_risk')
+        advance_cursor()
+        while cursor < len(trace):
+            first = trace[cursor]; first_key = key(first)
+            compatible = (first['negated'] == row['negated'] and first['family'] == row['family'] and set(first['atoms']).issubset(target))
+            if compatible: break
+            if first_key in completed:
+                earlier = completed[first_key]
+                if len(first['atoms']) == 1 and first['region'] != earlier['region']:
+                    return result('unproven','ambiguous_dedup',[first['path'],earlier['flat_pointer']])
+                used[cursor] = True; omitted.append((cursor,earlier)); work['peak_witness_entries'] = max(work['peak_witness_entries'],work['certificate_members'] + len(omitted)); advance_cursor(); continue
+            if impossible(first,target): return result('failed','distinct_predicate_missing',[first['path'],row['path']])
+            return result('unproven','conflicting_container',[first['path'],row['path']])
+        if cursor == len(trace): return result('failed','unmatched_or_cross_region',[row['path']])
+        first = trace[cursor]; group_key = key(first)
+        if group_key in completed and frozenset(first['atoms']) != target:
+            return result('unproven','ambiguous_dedup',[first['path'],row['path']])
+        if row['negated'] and len(target)>1 and (not first['existing_group'] or frozenset(first['atoms']) != target):
+            return result('failed','negated_container_mismatch',[first['path'],row['path']])
+        selected = {cursor}; selected_order = [cursor]; covered = set(first['atoms']); region = first['region']
+        work['inspected_containers'] += 1
+        # First occupied position fixes region. Each queue is monotone and
+        # selected entries may be discarded because failure ends this check.
+        for atom in row['atoms']:
+            if atom in covered: continue
+            queue = postings.get((region,row['negated'],row['family'],atom))
+            if queue is None: return result('failed','unmatched_or_cross_region',[row['path']])
+            while queue and (used[queue[0]] or queue[0] in selected):
+                queue.popleft(); work['posting_advances'] += 1
+            if not queue: return result('failed','unmatched_or_cross_region',[row['path']])
+            index = queue[0]; item = trace[index]; work['inspected_containers'] += 1
+            if not set(item['atoms']).issubset(target):
+                if impossible(item,target): return result('failed','distinct_predicate_missing',[item['path'],row['path']])
+                return result('unproven','conflicting_container',[item['path'],row['path']])
+            if item['negated'] or item['region'] != region:
+                return result('failed','unmatched_or_cross_region',[item['path'],row['path']])
+            selected.add(index); selected_order.append(index); covered.update(item['atoms'])
+        if covered != set(target): return result('failed','distinct_predicate_missing',[row['path']])
+        position = cursor
+        if row['connector'] != ('' if row_index == 0 else trace[position]['connector']):
+            return result('failed','trace_connector',[row['path']])
+        for index in selected: used[index] = True
+        cert = {'flat_pointer':row['path'], 'first_position':position, 'container_positions':selected_order,
+                'connector':row['connector'], 'region':region,
+                'signed_typed_key':{'negated':row['negated'],'family':row['family'],'atoms':row['atoms']}}
+        completed.setdefault(key(row), cert); certificates.append(cert)
+        work['certificate_members'] += len(selected)
+        work['peak_witness_entries'] = max(work['peak_witness_entries'],work['certificate_members'] + len(omitted))
+    advance_cursor()
+    while cursor < len(trace):
+        item = trace[cursor]; witness = completed.get(key(item))
+        if witness is None: return result('failed','distinct_predicate_missing',[item['path']])
+        used[cursor] = True; omitted.append((cursor,witness)); work['peak_witness_entries'] = max(work['peak_witness_entries'],work['certificate_members'] + len(omitted)); advance_cursor()
     connectors = {item['connector'] for item in trace if item['connector']}
-    mixed_dedup = len(used) < len(trace) and connectors == {'AND','OR'}
-    if mixed_dedup and not risk: return result('failed','missing_grouping_risk')
-    return result('proved', 'lossless' if lossless else 'declared_erasure',
-                  risk_possible=_structural_risk(expression) or mixed_dedup)
+    mixed_dedup = bool(omitted) and connectors == {'AND','OR'}
+    if not risk: return result('failed','missing_grouping_risk')
+    return result('proved','declared_erasure',risk_possible=_structural_risk(expression) or mixed_dedup,
+                  certificates=certificates,
+                  dedup_certificates=[{'omitted_position':i, 'omitted_pointer':trace[i]['path'], 'earlier_flat_pointer':c['flat_pointer']} for i,c in omitted])

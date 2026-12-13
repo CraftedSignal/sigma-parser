@@ -181,7 +181,7 @@ def capture(repo, policy_path, out, expected_head, expected_tree, expected_commo
     try:
         rows = (loads(line) for line in raw_bytes.splitlines() if line)
         count = check_matrix(manifest, rows, expected_head)
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, RecursionError):
         count = None
         issues.append('native_matrix_invalid')
     try:

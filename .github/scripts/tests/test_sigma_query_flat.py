@@ -66,3 +66,43 @@ class FlatTests(unittest.TestCase):
         expr=node('and',first,node('or',second,leaf('b')))
         result=check(expr,[row('a1','a2'),row('b',connector='OR')],True)
         self.assertEqual(result['verdict'],'proved')
+
+    def test_new_compaction_must_not_erase_singleton(self):
+        expression=node('and',node('or',leaf('a1'),leaf('a2')),leaf('a1'))
+        self.assertEqual(check(expression,[row('a1','a2')],True)['verdict'],'failed')
+        self.assertEqual(check(expression,[row('a1','a2'),row('a1',connector='AND')],False)['verdict'],'proved')
+
+    def test_streaming_indexes_have_bounded_retention(self):
+        expr=node('or',*(leaf('a'+str(i)) for i in range(30)))
+        rows=[row('a'+str(i),connector='' if i==0 else 'OR') for i in range(30)]
+        result=check(expr,rows,False)
+        self.assertEqual(result['verdict'],'proved')
+        self.assertLessEqual(result['work']['peak_cache_entries'],len(rows))
+        self.assertIn('membership_tests',result['work'])
+
+    def test_lossy_trace_work_and_certificates_scale_with_input(self):
+        work=[]
+        for n in (12,24):
+            children=[leaf('a0')]; rows=[row('a0')]
+            for i in range(n):
+                b='b'+str(i); c='c'+str(i)
+                children.append(node('or',leaf(b),leaf(c)))
+                rows.extend((row(b,connector='AND'),row(c,connector='OR')))
+            result=check(node('and',*children),rows,True)
+            self.assertEqual(result['verdict'],'proved')
+            self.assertEqual(result['reason'],'declared_erasure')
+            self.assertEqual(result['work']['certificate_members'],len(rows))
+            self.assertLessEqual(result['work']['peak_witness_entries'],len(rows))
+            work.append(result['work']['inspected_containers'])
+        self.assertLessEqual(work[1],work[0]*2+1)
+
+    def test_lossless_distinct_groups_retain_only_one_witness_each(self):
+        names=['a'+str(i) for i in range(60)]
+        expression=node('or',*(leaf(name) for name in names))
+        rows=[row(names[i],names[i+1],connector='' if i==0 else 'OR') for i in range(0,len(names),2)]
+        result=check(expression,rows,False)
+        self.assertEqual(result['verdict'],'proved')
+        self.assertEqual(result['work']['peak_cache_entries'],len(rows))
+        self.assertEqual(result['work']['peak_witness_entries'],len(rows))
+        self.assertEqual(len(result['region_witnesses']),len(rows))
+        self.assertGreater(result['work']['membership_tests'],0)

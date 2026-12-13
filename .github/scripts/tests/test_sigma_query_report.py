@@ -191,3 +191,27 @@ class MatrixVerdictTests(unittest.TestCase):
         cells,summary=matrix_report([{'case_id':'a:0','input_sha256':'abc','status':'emitted'}],[expected()],rows,False)
         self.assertEqual(len(cells),2)
         self.assertGreater(summary['invalid_wrapper_rows'],0)
+
+    def test_large_numeric_lexeme_never_aborts_matrix(self):
+        from sigma_query_conformance.report import matrix_report
+        from sigma_query_conformance.json_input import Number
+        bad=wrapper(extraction()); bad['condition_count']=Number('9'*5000)
+        cells,summary=matrix_report([{'case_id':'a:0','input_sha256':'abc','status':'emitted'}],[expected()],[bad],True)
+        self.assertEqual(len(cells),2)
+        self.assertEqual(cells[0]['dimensions']['native_capture_and_status'],'failed')
+
+    def test_recursion_error_retains_complete_matrix(self):
+        from sigma_query_conformance.report import matrix_report
+        from unittest.mock import patch
+        with patch('sigma_query_conformance.report.project',side_effect=RecursionError):
+            cells,summary=matrix_report([{'case_id':'a:0','input_sha256':'abc','status':'emitted'}],[expected()],[wrapper(extraction())],True)
+        self.assertEqual(len(cells),2)
+        self.assertEqual(cells[0]['verdict'],'unproven')
+
+    def test_deep_native_json_is_quarantined_without_aborting(self):
+        from sigma_query_conformance.report import parse_native_lines
+        from unittest.mock import patch
+        with patch('sigma_query_conformance.json_input.loads',side_effect=RecursionError):
+            rows,lines,quarantine=parse_native_lines(b'[]\n')
+        self.assertEqual(len(rows),0)
+        self.assertEqual(quarantine[0]['reason'],'invalid_json')
