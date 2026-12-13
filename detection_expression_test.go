@@ -131,12 +131,16 @@ detection:
 	if len(q.Errors) != 0 || len(q.Detections) != 1 {
 		t.Fatalf("%+v", q)
 	}
-	flat, root, dflat, tree := &q.Conditions[0], q.Expression.Condition, &q.Detections[0].Conditions[0], q.Detections[0].Expression.Condition
-	flat.Alternatives[0] = "flat"
-	root.Alternatives[0] = "root"
-	dflat.Alternatives[0] = "dflat"
-	if tree.Alternatives[0] != "alpha" || root.Alternatives[1] != "beta" || flat.Alternatives[1] != "beta" || dflat.Alternatives[1] != "beta" {
-		t.Fatal("mutable outputs alias")
+	conditions := []*Condition{&q.Conditions[0], q.Expression.Condition, &q.Detections[0].Conditions[0], q.Detections[0].Expression.Condition}
+	expected := []string{"alpha", "alpha", "alpha", "alpha"}
+	for i, c := range conditions {
+		c.Alternatives[0] = fmt.Sprintf("view-%d", i)
+		expected[i] = fmt.Sprintf("view-%d", i)
+		for j, other := range conditions {
+			if other.Alternatives[0] != expected[j] || other.Alternatives[1] != "beta" {
+				t.Fatalf("mutation of view %d changed view %d: %v", i, j, other.Alternatives)
+			}
+		}
 	}
 	original := &ParseResult{Expression: &Expression{Kind: ExpressionCondition, Condition: &Condition{Alternatives: []string{"x", "y"}}}}
 	borrowed := semanticFromExtraction(original)
@@ -243,28 +247,37 @@ func TestDetectionNestedOperandIndependence(t *testing.T) {
 				t.Fatalf("parse: %+v", q)
 			}
 			conditions := []*Condition{&q.Conditions[0], q.Expression.Condition, &q.Detections[0].Conditions[0], q.Detections[0].Expression.Condition}
-			prior := cloneSemanticCondition(*conditions[3])
-			for _, c := range conditions[:3] {
+			expected := make([]Condition, len(conditions))
+			for i, c := range conditions {
+				expected[i] = cloneSemanticCondition(*c)
+			}
+			for i, c := range conditions {
+				sentinel := fmt.Sprintf("view-%d", i)
 				switch tc.name {
 				case "wildcard":
-					if c.WildcardValue == nil {
+					if c.WildcardValue == nil || len(c.WildcardValue.Tokens) == 0 {
 						t.Fatal("missing wildcard")
 					}
-					c.WildcardValue.Tokens[0].Kind = "changed"
+					c.WildcardValue.Tokens[0].Kind = sentinel
+					expected[i].WildcardValue.Tokens[0].Kind = sentinel
 				case "binary":
 					if c.BinaryValue == nil || len(c.BinaryValue.Tokens) == 0 {
 						t.Fatal("missing binary tokens")
 					}
-					c.BinaryValue.Tokens[0].Kind = "changed"
+					c.BinaryValue.Tokens[0].Kind = sentinel
+					expected[i].BinaryValue.Tokens[0].Kind = sentinel
 				case "expansion":
-					if c.Expansion == nil {
+					if c.Expansion == nil || len(c.Expansion.Modifiers) == 0 {
 						t.Fatal("missing expansion")
 					}
-					c.Expansion.Modifiers[0] = "changed"
+					c.Expansion.Modifiers[0] = sentinel
+					expected[i].Expansion.Modifiers[0] = sentinel
 				}
-			}
-			if !reflect.DeepEqual(*conditions[3], prior) {
-				t.Fatal("detection expression shares nested operand")
+				for j, other := range conditions {
+					if !reflect.DeepEqual(*other, expected[j]) {
+						t.Fatalf("mutation of view %d changed view %d", i, j)
+					}
+				}
 			}
 		})
 	}
