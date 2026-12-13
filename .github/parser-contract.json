@@ -5,12 +5,12 @@
     "go.mod"
   ],
   "evidence_files": {
-    "README.md": "f3830a64ab2a7a04a138754098616ab4ddae05f97495aa59d27cdd5261410fac",
+    "README.md": "16b8622184eab7484e3ec05c72129ec7aa9766d5f6c4c5e322bcacfd08b1478e",
     "boolean_semantics_test.go": "32f8b5efce61ea76f5e92d418180d597f95bcebc9a025d5e41f2127050c0ff4c",
     "resource_limits_test.go": "19a779d28ed327d1244568eb8f078327e9f81c8f2d169749a21b7f4e31370aaf",
     "condition_structural_differential_test.go": "bb96469f2bc80e26db2ed000ccdcdac36e0d5e1e81b92e4ed8ca0a522593586e",
     "flat_projection_grouping_test.go": "e8380f8f45351ea990b00e20e8ce2a9e5335755fc9219a696c94fc1df22d7b1a",
-    ".github/workflows/ci.yml": "87dd49d240b4cd4a4abf4d38c6b291448ac23e4d419ba0335bc4ae0d3f85d13e",
+    ".github/workflows/ci.yml": "9246a2b8584a970a0d97ff0f27f705a89145461120a37893bf9ad0efd2be1ee0",
     ".github/workflows/sigmahq-conformance.yml": "03274bbeae6a439a5df6ec3aea5b286c81935daea70664c8a7404e3264429efe",
     ".github/workflows/release.yml": "67a5a552e6dee6de13aaecaa27b2a7f94135acfcf84d32491305e99a417b11ad",
     ".github/workflows/fuzz.yml": "dd0a0c2b93c002887831f0124cb014d59a53c8e82719b4c70b5cb14f2765b29e",
@@ -40,7 +40,9 @@
     "sigma_rule.go": "e1a5200bb4a42708307944a7914f09186687df746091350e1ea7a74953a7dd2f",
     "timeframe_type_test.go": "75f32508dcb3ed98a9ee0275b1b210231f65970a8389af5af32c46f50c187f8f",
     "yaml_order.go": "5fb49afcdb46c8cc016ef0a835d8d1f0639e69ebe958a2229b6fa2fda837f6b9",
-    "condition_list_types_test.go": "a67cfeb2642d9f0885692c86354dadf27dab3b2cb9735383f180d21f886938e8"
+    "condition_list_types_test.go": "a67cfeb2642d9f0885692c86354dadf27dab3b2cb9735383f180d21f886938e8",
+    "compatibility_report_test.go": "7c50885f6727c216dbd1ddaf137fe8b2e62384ad811b3dae5a167fd938a26999",
+    ".github/real-query-corpus.json": "aa7f982f8a28f33aa95e3ae21d1905aa2283138a569f3d01c46b6ec657ece337"
   },
   "capabilities": [
     {
@@ -358,6 +360,23 @@
         "robustness"
       ],
       "remaining_gap": "The inspected differential matrix deliberately excludes value transformations and checks representation rather than live backend matches; other documented oracle families and workflow execution were not inspected."
+    },
+    {
+      "id": "sigma.real-query-inventory",
+      "contract": "Tracked corpus YAML streams are inventoried by source path and hash and both extraction API results are retained.",
+      "declared_status": "partial",
+      "doc_ref": "README.md:Real-query inventory and readiness",
+      "evidence": [
+        {
+          "path": "compatibility_report_test.go",
+          "symbol": "TestCompatibilityReport",
+          "what_it_asserts": "Checks tracked regular YAML inventory and records one raw result per stream and API."
+        }
+      ],
+      "evidence_strength": [
+        "shape"
+      ],
+      "remaining_gap": "Source provenance, whole Sigma syntax consumption, full correctness, and backend execution remain unverified."
     }
   ],
   "fuzz_targets": [

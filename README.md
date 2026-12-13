@@ -666,3 +666,25 @@ pinned pySigma leaves it unexpanded and case-sensitive. Put cased after windash
 to request case-sensitive expanded alternatives.
 
 Modifier order remains significant; each authored list value's alternatives stay ORed together, while `all` ANDs those original value groups. Expansion uses the existing cumulative work, output, and variant budgets. Rules with many interchangeable characters may now exceed those limits; a rejected or canceled parse returns errors without partial detection semantics. Semantic analysis shares its budget with enrichment and can reach a limit earlier than condition extraction.
+
+## Real-query inventory and readiness
+
+The fixed inventory in `.github/real-query-corpus.json` records every tracked
+regular YAML file under `testdata/corpus` as one authored stream, with both
+public extraction APIs. These 3,110 streams are not a count of individual YAML
+documents or rules. Source provenance and full correctness remain unverified.
+The inventory gate checks file hashes and the complete result matrix; it does
+not establish real-world coverage. YAML stream EOF does not establish complete
+Sigma syntax consumption: correlation documents and near aggregation require
+additional scrutiny. Empty results are recorded rather than assumed incorrect.
+
+With parser-testkit checked out at `e6d72bd569f390c4c38537a523e2408ee587c468`,
+run the strict readiness gate (currently nonzero because evidence is missing):
+
+```sh
+mkdir -p compatibility
+SIGMA_COMPATIBILITY_RESULTS=compatibility/results.jsonl go test -count=1 -run '^TestCompatibilityReport$' .
+python3 /path/to/parser-testkit/scripts/compatibility_report.py --root . \
+  --manifest .github/real-query-corpus.json --results compatibility/results.jsonl \
+  --output compatibility/strict.json --revision "$(git rev-parse HEAD)" --gate strict
+```
