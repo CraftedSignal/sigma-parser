@@ -64,3 +64,12 @@ class ConditionTests(unittest.TestCase):
                     condition(PipeStage=True), condition(binary_value={})):
             with self.subTest(row=row), self.assertRaises(ValueError):
                 decode_condition(row)
+
+    def test_exact_native_decimal_and_legacy_value(self):
+        from sigma_query_conformance.atoms import decode_condition
+        for legacy, native in [('0','0e999999999999999999999999'),('10','1e1'),('2000','2e3'),('1000000000','1e9'),('12000','120e2')]:
+            with self.subTest(native=native):
+                self.assertEqual(decode_condition(condition(Value=legacy,number_text=native))[0],('number_equal','F',legacy))
+        for legacy,native in [('2001','2e3'),('2000','2e2'),('1','1.5'),('1','-1'),('1','NaN'),('1','01'),('1','1e999999999999999999999999'),('1','10000000000')]:
+            with self.subTest(native=native), self.assertRaises(ValueError):
+                decode_condition(condition(Value=legacy,number_text=native))

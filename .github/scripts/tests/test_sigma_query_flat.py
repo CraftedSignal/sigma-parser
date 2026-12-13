@@ -47,8 +47,8 @@ class FlatTests(unittest.TestCase):
     def test_duplicate_and_ambiguous_region(self):
         expr = node('and', leaf('a1'), leaf('a1'))
         self.assertEqual(check(expr, [row('a1')], False)['verdict'], 'proved')
-        expr = node('or', node('and', leaf('a1'), leaf('b')), node('and', leaf('a1'), leaf('c')))
-        self.assertEqual(check(expr, [row('a1'), row('b',connector='AND'), row('c',connector='AND')], True)['verdict'], 'unproven')
+        expr = node('or', node('and', leaf('a1'), leaf('b')), node('and', leaf('a1'), leaf('a2')))
+        self.assertEqual(check(expr, [row('a1'), row('b',connector='AND'), row('a1','a2',connector='AND')], True)['verdict'], 'unproven')
 
     def test_repeated_rows_have_bounded_index_work(self):
         costs=[]
@@ -106,3 +106,11 @@ class FlatTests(unittest.TestCase):
         self.assertEqual(result['work']['peak_witness_entries'],len(rows))
         self.assertEqual(len(result['region_witnesses']),len(rows))
         self.assertGreater(result['work']['membership_tests'],0)
+
+    def test_exact_singleton_dedup_across_regions(self):
+        expression=node('or',node('and',leaf('t'),leaf('a')),node('and',leaf('t'),leaf('b')))
+        rows=[row('t'),row('a',connector='AND'),row('b',connector='AND')]
+        self.assertEqual(check(expression,rows,True)['verdict'],'proved')
+        self.assertEqual(check(expression,rows,False)['verdict'],'failed')
+        wrong=[row('t'),row('a',connector='AND'),row('x',connector='AND')]
+        self.assertNotEqual(check(expression,wrong,True)['verdict'],'proved')

@@ -33,6 +33,34 @@ def normalize_tokens(tokens):
     return tuple(result)
 
 
+def _decimal_integer(text):
+    """Normalize a JSON decimal to this family's exact 0..9999999999 domain."""
+    import re
+    if type(text) is not str:
+        raise ValueError('invalid numeric operand')
+    match = re.fullmatch(r'(0|[1-9][0-9]*)(?:\.([0-9]+))?(?:[eE]([+-]?)([0-9]+))?', text)
+    if not match: raise ValueError('invalid numeric operand')
+    integer, fraction, sign, exponent = match.groups()
+    fraction = fraction or ''
+    digits = (integer + fraction).lstrip('0')
+    if not digits: return '0'
+    stripped = digits.rstrip('0')
+    trailing = len(digits) - len(stripped)
+    exponent = (exponent or '0').lstrip('0') or '0'
+    # Any exponent beyond the number of input digits plus the source-domain
+    # width is provably fractional or out of range; avoid huge-int parsing.
+    bound = len(integer) + len(fraction) + 10
+    bound_text = str(bound)
+    if len(exponent) > len(bound_text) or (len(exponent) == len(bound_text) and exponent > bound_text):
+        raise ValueError('numeric operand outside family')
+    adjustment = int(exponent)
+    if sign == '-': adjustment = -adjustment
+    scale = adjustment - len(fraction) + trailing
+    if scale < 0 or len(stripped) + scale > 10:
+        raise ValueError('numeric operand outside family')
+    return stripped + ('0' * scale)
+
+
 _REQUIRED = {'Field', 'Operator', 'Value', 'ValueReference', 'Negated',
              'CaseSensitive', 'Multiline', 'DotAll', 'DatePart',
              'RequiresExpansion', 'PipeStage', 'LogicalOp', 'Alternatives',
@@ -123,11 +151,10 @@ def decode_condition(row):
         raise ValueError('incompatible operand variants')
     if 'number_text' in row:
         number = row['number_text']
-        if (type(number) is not str or not number.isascii() or not number.isdecimal() or
-            len(number) > 10 or (len(number) > 1 and number[0] == '0') or
-            value != number or op != '=' or field is None or row['DotAll']):
+        numeric = _decimal_integer(number)
+        if _decimal_integer(value) != numeric or op != '=' or field is None or row['DotAll']:
             raise ValueError('invalid numeric operand')
-        return (('number_equal', field, number),)
+        return (('number_equal', field, numeric),)
     if 'bool_value' in row:
         boolean = row['bool_value']
         if type(boolean) is not str or boolean not in ('true', 'false') or value != boolean or op != '=' or field is None or row['DotAll']:

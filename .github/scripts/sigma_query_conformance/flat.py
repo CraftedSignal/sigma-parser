@@ -90,7 +90,9 @@ def check(expression, rows, risk):
     work = {'candidate_visits':0, 'candidate_regions':0, 'membership_tests':0,
             'posting_advances':0, 'inspected_containers':0, 'certificate_members':0,
             'peak_cache_entries':0, 'peak_witness_entries':0}
+    structural_risk = _structural_risk(expression)
     def result(verdict, reason, pointers=(), **extra):
+        if 'risk_possible' not in extra: extra['risk_possible'] = True if structural_risk else None
         return {'verdict':verdict, 'reason':reason, 'pointers':sorted(set(pointers)), 'work':dict(work), **extra}
     try:
         lossless = canonical(graph(expression)) == canonical(_flat_graph(rows))
@@ -176,7 +178,7 @@ def check(expression, rows, risk):
             if compatible: break
             if first_key in completed:
                 earlier = completed[first_key]
-                if len(first['atoms']) == 1 and first['region'] != earlier['region']:
+                if any(future[atom] for atom in first['atoms']):
                     return result('unproven','ambiguous_dedup',[first['path'],earlier['flat_pointer']])
                 used[cursor] = True; omitted.append((cursor,earlier)); work['peak_witness_entries'] = max(work['peak_witness_entries'],work['certificate_members'] + len(omitted)); advance_cursor(); continue
             if impossible(first,target): return result('failed','distinct_predicate_missing',[first['path'],row['path']])

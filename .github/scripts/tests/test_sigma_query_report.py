@@ -215,3 +215,54 @@ class MatrixVerdictTests(unittest.TestCase):
             rows,lines,quarantine=parse_native_lines(b'[]\n')
         self.assertEqual(len(rows),0)
         self.assertEqual(quarantine[0]['reason'],'invalid_json')
+
+    def test_unproven_trace_does_not_make_warning_false(self):
+        from sigma_query_conformance.report import _warning_state,ROOT_WARNING
+        source=expected(); source['expected_warning_facts']['singleton_all_source_groups']=[]
+        actual={'warnings':[ROOT_WARNING]}
+        self.assertEqual(_warning_state(source,actual,{'reason':'ambiguous_dedup','verdict':'unproven'},{}),'unproven')
+
+    def test_numeric_channels_compare_source_without_string_coercion(self):
+        source=expected()
+        source['resolved_predicate']={'kind':'number_equal','field_identity':'F','number_text':'2000','occurrence_ids':['x']}
+        raw=extraction(); raw['Expression']['Condition'].update(Value='2000',number_text='2e3'); raw['Conditions'][0].update(Value='2000',number_text='2e3')
+        self.assertEqual(compare_cell(source,wrapper(raw),True)['dimensions']['typed_root_predicate'],'proved')
+        raw['Expression']['Condition'].update(Value='200',number_text='2e2')
+        self.assertEqual(compare_cell(source,wrapper(raw),True)['dimensions']['typed_root_predicate'],'failed')
+        raw['Expression']['Condition'].pop('number_text'); raw['Expression']['Condition']['Value']='2000'
+        self.assertEqual(compare_cell(source,wrapper(raw),True)['dimensions']['typed_root_predicate'],'failed')
+
+    def test_structural_risk_can_prove_present_warning_without_flat_witness(self):
+        from sigma_query_conformance.report import _warning_state,ROOT_WARNING
+        source=expected(); source['expected_warning_facts']['singleton_all_source_groups']=[]
+        actual={'warnings':[ROOT_WARNING]}
+        self.assertEqual(_warning_state(source,actual,{'reason':'ambiguous_dedup','verdict':'unproven','risk_possible':True},{}),'proved')
+
+    def test_exact_row_dedup_needs_truthful_warning(self):
+        import copy
+        from test_sigma_query_projector import leaf
+        from test_sigma_query_atoms import condition
+        from sigma_query_conformance.report import ROOT_WARNING
+        def atom(field,value):
+            return {'kind':'string_match','field_identity':field,'tokens':[{'kind':'literal','text':value}], 'case_policy':'sigma-default-insensitive','occurrence_ids':['x']}
+        def andnode(a,b): return {'Kind':'and','Condition':None,'Children':[leaf(a),leaf(b)],'Threshold':0}
+        t=condition(Field='T',Value='x'); a=condition(Field='A',Value='y'); b=condition(Field='B',Value='z')
+        raw=extraction(); raw['Expression']={'Kind':'or','Condition':None,'Children':[andnode(t,a),andnode(t,b)],'Threshold':0}
+        raw['Conditions']=[dict(t),dict(a,LogicalOp='AND'),dict(b,LogicalOp='AND')]; raw['Warnings']=[ROOT_WARNING]
+        source=expected(); source['resolved_predicate']={'kind':'or','children':[{'kind':'and','children':[atom('T','x'),atom('A','y')]},{'kind':'and','children':[atom('T','x'),atom('B','z')]}]}
+        row=wrapper(raw); row['condition_count']=3
+        d=compare_cell(source,row,True)['dimensions']
+        self.assertEqual(d['all_exposed_predicate_projections'],'proved'); self.assertEqual(d['warning_truth'],'proved')
+        missing=copy.deepcopy(raw); missing['Warnings']=[]; row=wrapper(missing); row['condition_count']=3
+        self.assertEqual(compare_cell(source,row,True)['dimensions']['all_exposed_predicate_projections'],'failed')
+        for mutation in ({'Negated':True}, {'Value':'other'}, {'Operator':'contains'}, {'Value':'true','bool_value':'true'}):
+            bad=copy.deepcopy(raw); bad['Conditions'][0].update(mutation); row=wrapper(bad); row['condition_count']=3
+            with self.subTest(mutation=mutation):
+                self.assertNotEqual(compare_cell(source,row,True)['dimensions']['all_exposed_predicate_projections'],'proved')
+
+    def test_known_warning_contradiction_vetoes_unknown_risk(self):
+        from sigma_query_conformance.report import _warning_state,ROOT_WARNING
+        source=expected(); source['expected_warning_facts']['singleton_all_source_groups']=[]
+        source['expected_warning_facts']['exact_commandline_equality_subjects']=[{'field':'CommandLine','value':'-x'}]
+        actual={'warnings':[ROOT_WARNING]}
+        self.assertEqual(_warning_state(source,actual,{'reason':'ambiguous_dedup','verdict':'unproven'},{}),'failed')

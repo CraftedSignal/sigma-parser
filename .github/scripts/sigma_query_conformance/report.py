@@ -133,15 +133,21 @@ def _command_warning(text):
 def _warning_state(expected, actual, root_check, detection_checks):
     warnings = actual['warnings']; recognized = set(); unknown = []; subjects = set(); singleton_seen = set()
     root_present = ROOT_WARNING in warnings
+    uncertain = False
     if root_present: recognized.add(ROOT_WARNING)
-    if (root_check['reason'] == 'declared_erasure' and not root_present) or (root_present and not root_check.get('risk_possible', False)):
+    root_risk = root_check.get('risk_possible')
+    if (root_check['reason'] == 'declared_erasure' and not root_present) or (root_present and root_risk is False):
         return 'failed'
+    if root_risk is None and root_present: uncertain = True
+    if root_check.get('verdict') != 'proved' and not root_present: uncertain = True
     for name, result in detection_checks.items():
         warning = f'detection {json.dumps(name, ensure_ascii=False)} flat conditions may lose grouping; use its expression'
         risk = actual['detections'][name]['risk']
         if warning in warnings: recognized.add(warning)
-        if (result['reason'] == 'declared_erasure' and not risk) or (risk != (warning in warnings)) or (risk and not result.get('risk_possible', False)):
+        evidence = result.get('risk_possible')
+        if (result['reason'] == 'declared_erasure' and not risk) or (risk != (warning in warnings)) or (risk and evidence is False):
             return 'failed'
+        if (risk and evidence is None) or (result.get('verdict') != 'proved' and not risk): uncertain = True
     quoted = r'"(?:\\.|[^"\\])*"'
     singleton = re.compile(r'^selection (' + quoted + r') field (' + quoted + r'): Sigma specification v2\.1\.0 disallows a single value with the all modifier; use multiple values or a separate selection$')
     named = re.compile(r'^detection (' + quoted + r') flat conditions may lose grouping; use its expression$')
@@ -175,7 +181,8 @@ def _warning_state(expected, actual, root_check, detection_checks):
     if singleton_seen != expected_singletons: return 'failed'
     if unknown: return 'unproven'
     expected_subjects = {(s['field'], s['value']) for s in expected['expected_warning_facts']['exact_commandline_equality_subjects']}
-    return 'proved' if subjects == expected_subjects else 'failed'
+    if subjects != expected_subjects: return 'failed'
+    return 'unproven' if uncertain else 'proved'
 
 
 def _measure_owner(root):
