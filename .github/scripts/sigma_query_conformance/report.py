@@ -8,6 +8,7 @@ from .flat import check, graph
 from .projector import project
 from .contract import validate_wrapper
 from .json_input import Number
+from .source_input import as_source_case, comparison_identity, load_frozen_v3
 
 DIMENSIONS = ('source_identity', 'source_provenance', 'original_input_consumption',
               'native_capture_and_status', 'typed_root_predicate', 'authored_selector_bindings',
@@ -206,6 +207,8 @@ def _measure_owner(root):
 
 
 def compare_cell(expected, row, capture_verified=False):
+    source_case = as_source_case(expected)
+    expected = source_case.base_record
     d = {name: 'unproven' for name in DIMENSIONS}; reasons = []
     try: validate_wrapper(row)
     except (ValueError, TypeError):
@@ -225,7 +228,7 @@ def compare_cell(expected, row, capture_verified=False):
         owner_metrics = {'root':_measure_owner(actual['expression'])}
         if api == 'AnalyzeQuery':
             owner_metrics['detections'] = {name:_measure_owner(det['expression']) for name,det in actual['detections'].items()}
-        d['typed_root_predicate'] = 'proved' if canonical(graph(actual['expression'])) == canonical(_source_graph(expected['resolved_predicate'])) else 'failed'
+        d['typed_root_predicate'] = 'proved' if canonical(graph(actual['expression'])) == canonical(_source_graph(source_case.root_predicate())) else 'failed'
         metadata = dict(actual['metadata'])
         if metadata['logsource'] is None: metadata['logsource'] = {'category':'','product':'','service':''}
         d['exposed_metadata'] = 'proved' if metadata == _expected_metadata(expected['exposed_metadata'], api) else 'failed'
@@ -233,12 +236,13 @@ def compare_cell(expected, row, capture_verified=False):
         checks = {}
         if api == 'AnalyzeQuery':
             inventory = {x['name']: x for x in expected['selection_inventory']}
+            public = {x['name']: x for x in source_case.selections()}
             detections = actual['detections']
-            ownership = set(inventory) == set(detections)
+            ownership = set(inventory) == set(detections) == set(public)
             if ownership:
                 for name, source in inventory.items():
                     det = detections[name]
-                    ownership = ownership and det['keyword'] == source['keyword'] and canonical(graph(det['expression'])) == canonical(_source_graph(source['predicate']))
+                    ownership = ownership and det['keyword'] == source['keyword'] and canonical(graph(det['expression'])) == canonical(_source_graph(public[name]['predicate']))
                     checks[name] = check(det['expression'], det['conditions'], det['risk'])
             d['source_selection_ownership'] = 'proved' if ownership else 'failed'
             d['authored_selector_bindings'] = 'proved' if canonical(_selector_key(actual['selector'])) == canonical(_selector_key(_source_selector(expected['authored_condition']))) and _bindings_match(expected['authored_condition'], set(detections)) else 'failed'
@@ -297,7 +301,8 @@ def matrix_report(population, expectations, rows, capture_verified):
     """Produce one disjoint verdict per fixed case/API, retaining missing cells."""
     expected = {}
     for item in expectations:
-        key = item['case_id']
+        item = as_source_case(item)
+        key = item.base_record['case_id']
         if key in expected: raise ValueError('duplicate expected case')
         expected[key] = item
     joined = join_matrix(population, [])
@@ -330,7 +335,7 @@ def matrix_report(population, expectations, rows, capture_verified):
         selected = pop['status'] == 'emitted'
         source = expected.pop(pop['case_id'], None)
         if selected != (source is not None): raise ValueError('population/expectation mismatch')
-        if source is not None and source['input_sha256'] != pop['input_sha256']:
+        if source is not None and source.base_record['input_sha256'] != pop['input_sha256']:
             raise ValueError('source input mismatch')
         for api in ('ExtractConditions', 'AnalyzeQuery'):
             row = joined[(pop['case_id'],api)]
@@ -426,15 +431,39 @@ def main():
     for name in ('repo', 'policy', 'expectations', 'population', 'provenance-proof', 'native-results', 'capture',
                  'capture-sha256', 'expected-head', 'expected-tree', 'expected-common', 'output-dir'):
         parser.add_argument('--' + name, required=True)
+    for name in ('comparison-policy', 'source-complete', 'base-expectations', 'base-population'):
+        parser.add_argument('--' + name)
     args = parser.parse_args()
+    source_options = (args.comparison_policy, args.source_complete, args.base_expectations, args.base_population)
+    if any(source_options) and not all(source_options):
+        parser.error('v3 requires comparison-policy, source-complete, base-expectations and base-population')
     started = time.monotonic()
     repo = _safe_path(args.repo).resolve(strict=True)
     capture_dir = _safe_path(args.capture).parent
     input_paths = [args.policy, args.expectations, args.population, args.provenance_proof, args.native_results, args.capture, capture_dir / 'stdout.bin', capture_dir / 'stderr.bin']
+    input_paths.extend(path for path in source_options if path is not None)
     distinct_inputs([path for path in input_paths if Path(path).exists()])
     policy_bytes = _read_regular(Path(args.policy)); policy = loads(policy_bytes)
-    expected_bytes = _pinned(args.expectations, policy['source_expectation_v2_sha256'])
-    population_bytes = _pinned(args.population, policy['population_v2_sha256'])
+    comparison = None
+    if args.comparison_policy:
+        config, comparison = comparison_identity(_read_regular(Path(args.comparison_policy)), policy_bytes)
+        pins = config['source_pins']
+        # Keep the actual acquisition policy's original source inputs bound.
+        if (pins['base_expected_sha256'] != policy['source_expectation_v2_sha256'] or
+            pins['base_population_sha256'] != policy['population_v2_sha256']):
+            raise ValueError('acquisition/base source pin mismatch')
+        expected_bytes = _pinned(args.expectations, pins['expected_sha256'])
+        population_bytes = _pinned(args.population, pins['population_sha256'])
+        population, expected, source_identity = load_frozen_v3(
+            expected_bytes=expected_bytes, population_bytes=population_bytes,
+            complete_bytes=_pinned(args.source_complete, pins['complete_sha256']),
+            base_expected_bytes=_pinned(args.base_expectations, pins['base_expected_sha256']),
+            base_population_bytes=_pinned(args.base_population, pins['base_population_sha256']), pins=pins)
+        source_identity['source_authority'] = config['source_authority']
+    else:
+        expected_bytes = _pinned(args.expectations, policy['source_expectation_v2_sha256'])
+        population_bytes = _pinned(args.population, policy['population_v2_sha256'])
+        expected = _lines(expected_bytes); population = _lines(population_bytes)
     _pinned(args.provenance_proof, policy['provenance_proof_sha256'])
     issues = []
     def optional_artifact(path, label):
@@ -460,7 +489,6 @@ def main():
         validate_capture(side, native_bytes, stdout, stderr, digest(policy_bytes), digest(_read_regular(capture_code)), state)
     except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError):
         issues.append('capture_binding_invalid')
-    expected = _lines(expected_bytes); population = _lines(population_bytes)
     native, native_lines, quarantine = parse_native_lines(native_bytes)
     malformed = sum(item['reason'] == 'invalid_json' for item in quarantine)
     if malformed: issues.append('malformed_native_lines')
@@ -472,6 +500,7 @@ def main():
     if len(population_map) != len(population) or population_map != source_map:
         raise ValueError('population/manifest identity mismatch')
     for item in expected:
+        item = as_source_case(item).base_record
         stream = item['source_document']['stream_bytes']
         if type(stream) is not str or digest(stream.encode('utf-8')) != item['input_sha256']:
             raise ValueError('source stream hash mismatch')
@@ -481,6 +510,9 @@ def main():
         except (ValueError, TypeError): continue
         hashes.setdefault((row['case_id'], row['api']), digest(line))
     cells, summary = matrix_report(population, expected, native, not issues)
+    if comparison is not None:
+        summary['source_profile'] = source_identity
+        summary['comparison_identity'] = comparison
     summary['integrity_errors'] = sorted(set(issues))
     summary['malformed_native_lines'] = malformed
     for cell in cells:
