@@ -266,3 +266,115 @@ class MatrixVerdictTests(unittest.TestCase):
         source['expected_warning_facts']['exact_commandline_equality_subjects']=[{'field':'CommandLine','value':'-x'}]
         actual={'warnings':[ROOT_WARNING]}
         self.assertEqual(_warning_state(source,actual,{'reason':'ambiguous_dedup','verdict':'unproven'},{}),'failed')
+
+
+class SourceRoleTests(unittest.TestCase):
+    def source_case(self, text='0', field=None, numeric=False, negated=False):
+        import copy
+        import importlib.util
+        self.assertIsNotNone(importlib.util.find_spec('sigma_query_conformance.source_input'),
+                             'explicit source role adapter is missing')
+        from sigma_query_conformance.source_input import SourceCase
+        base=expected()
+        original={'kind':'number_equal','field_identity':field,'number_text':text,'occurrence_ids':['numeric-origin']}
+        public=({'kind':'number_equal','field_identity':field,'number_text':text,'occurrence_ids':['numeric-origin']}
+                if numeric else {'kind':'string_match','field_identity':field,
+                'tokens':([{'kind':'star'},{'kind':'literal','text':text},{'kind':'star'}] if field is None else [{'kind':'literal','text':text}]),
+                'case_policy':'sigma-default-insensitive','occurrence_ids':['numeric-origin','quoted-origin']})
+        if negated: original={'kind':'not','child':original};public={'kind':'not','child':public}
+        base['resolved_predicate']=original
+        for selection in base['selection_inventory']:
+            selection['predicate']=copy.deepcopy(original);selection['keyword']=field is None
+        view={'resolved_predicate':public,'selection_inventory':copy.deepcopy(base['selection_inventory'])}
+        for selection in view['selection_inventory']: selection['predicate']=copy.deepcopy(public)
+        return SourceCase(base,view,'numeric_keyword_text_v3')
+
+    @staticmethod
+    def actual(text, api, field=None, numeric=False, negated=False):
+        import copy
+        from test_sigma_query_atoms import condition
+        c=condition(Field=field or '',Operator='keyword' if field is None else '=',Value=text,Negated=negated)
+        if numeric:c['number_text']=text
+        raw=extraction() if api=='ExtractConditions' else semantic()
+        if api=='ExtractConditions': raw['Conditions']=[copy.deepcopy(c)];raw['Expression']['Condition']=copy.deepcopy(c)
+        else:
+            raw['conditions']=[copy.deepcopy(c)];raw['expression']['condition']=copy.deepcopy(c)
+            for det in raw['detections']:
+                det['conditions']=[copy.deepcopy(c)];det['expression']['condition']=copy.deepcopy(c);det['keyword']=field is None
+        return wrapper(raw,api)
+
+    def test_public_role_values_both_apis_and_base_preservation(self):
+        import copy
+        for text in ('0','6','42','9999999999'):
+            for api in ('ExtractConditions','AnalyzeQuery'):
+                with self.subTest(text=text,api=api):
+                    source=self.source_case(text);snapshot=copy.deepcopy(source)
+                    result=compare_cell(source,self.actual(text,api),True)
+                    self.assertNotIn('failed',result['dimensions'].values(),result)
+                    self.assertEqual(result['dimensions']['typed_root_predicate'],'proved')
+                    self.assertEqual(source,snapshot)
+                    self.assertEqual(len(source.root_predicate()['occurrence_ids']),2)
+                    # The exact old numeric reference interpretation must stay a mismatch under v2.
+                    self.assertEqual(compare_cell(source.base_record,self.actual(text,api),True)['dimensions']['typed_root_predicate'],'failed')
+
+    def test_fielded_types_and_whole_negation_remain_distinct(self):
+        for numeric in (True,False):
+            for api in ('ExtractConditions','AnalyzeQuery'):
+                case=self.source_case('0','F',numeric)
+                self.assertEqual(compare_cell(case,self.actual('0',api,'F',numeric),True)['dimensions']['typed_root_predicate'],'proved')
+                self.assertEqual(compare_cell(case,self.actual('0',api,'F',not numeric),True)['dimensions']['typed_root_predicate'],'failed')
+        source=self.source_case('6',negated=True)
+        self.assertEqual(compare_cell(source,self.actual('6','ExtractConditions',negated=True),True)['dimensions']['typed_root_predicate'],'proved')
+        self.assertEqual(compare_cell(source,self.actual('6','ExtractConditions'),True)['dimensions']['typed_root_predicate'],'failed')
+
+    def test_wrong_public_root_unused_selection_selector_and_warning(self):
+        source=self.source_case()
+        self.assertEqual(compare_cell(source,self.actual('6','ExtractConditions'),True)['dimensions']['typed_root_predicate'],'failed')
+        row=self.actual('0','AnalyzeQuery');row['raw_result']['detections'][1]['expression']['condition']['Value']='6'
+        self.assertEqual(compare_cell(source,row,True)['dimensions']['source_selection_ownership'],'failed')
+        row=self.actual('0','AnalyzeQuery');row['raw_result']['condition_expression']['selector']='unused'
+        self.assertEqual(compare_cell(source,row,True)['dimensions']['authored_selector_bindings'],'failed')
+        row=self.actual('0','ExtractConditions');row['raw_result']['Warnings']=['legacy flat Conditions projection cannot faithfully represent all Boolean grouping; use Expression to preserve detection semantics']
+        self.assertEqual(compare_cell(source,row,True)['dimensions']['warning_truth'],'failed')
+
+    def test_source_case_matrix_keeps_unselected_and_missing_debt(self):
+        from sigma_query_conformance.report import matrix_report
+        source=self.source_case()
+        population=[{'case_id':'a:0','input_sha256':'abc','status':'emitted'},
+                    {'case_id':'remaining:0','input_sha256':'def','status':'unproven_unselected'}]
+        cells,summary=matrix_report(population,[source],[self.actual('0','ExtractConditions')],False)
+        self.assertEqual(len(cells),4)
+        self.assertEqual(summary['remaining_unproven'],2)
+        self.assertEqual(summary['missing_cells'],3)
+        self.assertFalse(summary['whole_population_query_conformance'])
+        self.assertEqual(summary['backend_execution'],'unproven')
+
+    def test_public_predicates_do_not_supply_base_selection_role(self):
+        source=self.source_case()
+        for selection in source.public_role_view['selection_inventory']: selection['keyword']=False
+        # Public keyword metadata cannot replace base-owned keyword identity.
+        good=compare_cell(source,self.actual('0','AnalyzeQuery'),True)
+        self.assertEqual(good['dimensions']['source_selection_ownership'],'proved')
+        for selection in source.base_record['selection_inventory']:selection['keyword']=False
+        bad=compare_cell(source,self.actual('0','AnalyzeQuery'),True)
+        self.assertEqual(bad['dimensions']['source_selection_ownership'],'failed')
+
+    def test_public_and_or_structure_is_checked(self):
+        import copy
+        for kind in ('and','or'):
+            source=self.source_case('0');other=self.source_case('6')
+            source.base_record['resolved_predicate']={'kind':kind,'children':[
+                source.base_record['resolved_predicate'],other.base_record['resolved_predicate']]}
+            source.public_role_view['resolved_predicate']={'kind':kind,'children':[
+                source.root_predicate(),other.root_predicate()]}
+            for api in ('ExtractConditions','AnalyzeQuery'):
+                row=self.actual('0',api);raw=row['raw_result'];b=self.actual('6',api)['raw_result']
+                expr='Expression' if api=='ExtractConditions' else 'expression'
+                kind_key='Kind' if api=='ExtractConditions' else 'kind'
+                children_key='Children' if api=='ExtractConditions' else 'children'
+                raw[expr]={kind_key:kind,children_key:[copy.deepcopy(raw[expr]),copy.deepcopy(b[expr])]}
+                if api=='ExtractConditions': raw[expr].update(Condition=None,Threshold=0)
+                result=compare_cell(source,row,True)
+                self.assertEqual(result['dimensions']['typed_root_predicate'],'proved',result)
+                raw[expr][kind_key]='or' if kind=='and' else 'and'
+                self.assertEqual(compare_cell(source,row,True)['dimensions']['typed_root_predicate'],'failed')
