@@ -156,6 +156,54 @@ def check(expression, rows, risk):
         return result('proved','lossless',risk_possible=_structural_risk(expression) or mixed_dedup,
                       region_witnesses=[{'flat_pointer':flat, 'region_pointer':witness} for valid,witness,flat in cache.values()])
 
+    # A duplicate is only ambiguous when a later row might consume its WHOLE
+    # container. Index output rows once; cache the last potential consumer for
+    # each source region and signed typed whole key. Query positions increase,
+    # so a cached last position is sufficient without rescanning suffixes.
+    work.update(future_index_entries=0, future_candidate_visits=0,
+                future_membership_tests=0, future_cache_hits=0,
+                peak_future_cache_entries=0)
+    output_postings = defaultdict(list)
+    output_keys = [key(row) for row in rows]
+    last_exact = {}
+    for index, group in enumerate(output_keys):
+        last_exact[group] = index
+        for atom in group[2]:
+            output_postings[(group[0], group[1], atom)].append(index)
+            work['future_index_entries'] += 1
+    future_cache = {}
+    def potential_future_consumer(item, row_index):
+        group = key(item)
+        if item['negated']:
+            # Independent negative containers cannot form a new NOT(OR).
+            return last_exact.get(group, -1) > row_index
+        cache_key = (item['region'], group)
+        if cache_key in future_cache:
+            work['future_cache_hits'] += 1
+            return future_cache[cache_key] > row_index
+        lists = [output_postings.get((group[0], group[1], atom), ()) for atom in group[2]]
+        last = -1
+        for index in reversed(min(lists, key=len)):
+            if index <= row_index: break
+            work['future_candidate_visits'] += 1
+            target = output_keys[index][2]
+            work['future_membership_tests'] += len(group[2])
+            if not group[2].issubset(target): continue
+            work['future_membership_tests'] += len(target)
+            if len(target) > 1 and not _compatible(tuple(target)): continue
+            # Whole-set overlap is still insufficient across an AND/NOT
+            # barrier: every target atom must inhabit this actual OR region.
+            valid = True
+            for atom in target:
+                work['future_membership_tests'] += 1
+                if item['region'] not in region_sets.get((group[0], group[1], atom), ()):
+                    valid = False; break
+            if valid:
+                last = index; break
+        future_cache[cache_key] = last
+        work['peak_future_cache_entries'] = max(work['peak_future_cache_entries'], len(future_cache))
+        return last > row_index
+
     used = [False] * len(trace); cursor = 0; completed = {}; certificates = []
     future = Counter(atom for row in rows for atom in set(row['atoms']))
     omitted = []
@@ -178,7 +226,7 @@ def check(expression, rows, risk):
             if compatible: break
             if first_key in completed:
                 earlier = completed[first_key]
-                if any(future[atom] for atom in first['atoms']):
+                if potential_future_consumer(first, row_index):
                     return result('unproven','ambiguous_dedup',[first['path'],earlier['flat_pointer']])
                 used[cursor] = True; omitted.append((cursor,earlier)); work['peak_witness_entries'] = max(work['peak_witness_entries'],work['certificate_members'] + len(omitted)); advance_cursor(); continue
             if impossible(first,target): return result('failed','distinct_predicate_missing',[first['path'],row['path']])
