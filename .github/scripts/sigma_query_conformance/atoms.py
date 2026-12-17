@@ -115,13 +115,15 @@ def _regex_tokens(value):
     return normalize_tokens(result)
 
 
-def decode_condition(row):
+def decode_condition(row, profile='v2'):
     """Decode one complete public Condition into typed unsigned atoms.
 
     Negation and logical connectors belong to the owning expression or flat
     trace and are deliberately not erased by this decoder's caller.
     """
     from .json_input import Number
+    if profile not in ('v2', 'numeric_keyword_text_v3', 'explicit_regex_v4'):
+        raise ValueError('unknown public predicate profile')
     if not isinstance(row, dict) or not _REQUIRED <= row.keys() or row.keys() - (_REQUIRED | _OPTIONAL):
         raise ValueError('unknown or missing Condition field')
     for key in ('Field', 'Operator', 'Value', 'ValueReference', 'DatePart', 'LogicalOp', 'SourceField'):
@@ -133,8 +135,12 @@ def decode_condition(row):
     stage = row['PipeStage']
     if not ((type(stage) is int and stage == 0) or (isinstance(stage, Number) and stage.lexeme == '0')):
         raise ValueError('invalid pipeline stage')
+    # Typed channels own their rows even when malformed. Never rescue one as
+    # a residual regex. Ordinary wildcard decoding keeps its existing rules.
+    residual_regex = (profile == 'explicit_regex_v4' and row['Operator'] == 'matches'
+                      and bool(row['Field']) and not (_OPTIONAL & row.keys()))
     if (row['ValueReference'] or row['DatePart'] or row['SourceField'] or
-        row['CaseSensitive'] or row['Multiline'] or row['RequiresExpansion'] or row['IsComputed'] or
+        ((row['CaseSensitive'] or row['Multiline']) and not residual_regex) or row['RequiresExpansion'] or row['IsComputed'] or
         row['LogicalOp'] not in ('', 'AND', 'OR') or 'binary_value' in row or 'expansion' in row):
         raise ValueError('outside-family Condition')
     alternatives = row['Alternatives']
@@ -179,6 +185,12 @@ def decode_condition(row):
         else:
             raise ValueError('unexpected wildcard compatibility operator')
         return (('string_match', field, tokens, 'sigma-default-insensitive'),)
+    if residual_regex:
+        if alternatives:
+            raise ValueError('regex alternatives outside family')
+        flags = tuple(name for name, enabled in (('IGNORECASE', not row['CaseSensitive']),
+                      ('MULTILINE', row['Multiline']), ('DOTALL', row['DotAll'])) if enabled)
+        return (('regex_match', field, value, flags),)
     if row['DotAll'] or op not in ('=', 'contains', 'startswith', 'endswith', 'keyword'):
         raise ValueError('unsupported string operator')
     if (op == 'keyword') != (field is None):
