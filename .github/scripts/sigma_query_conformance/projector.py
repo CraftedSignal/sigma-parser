@@ -2,7 +2,7 @@
 
 import re
 from . import contract as c
-from .atoms import decode_condition
+from .atoms import decode_condition, UnsupportedRegexAlternatives
 from .json_input import Number
 
 
@@ -10,9 +10,20 @@ def _zero(value):
     return (type(value) is int and value == 0) or (isinstance(value, Number) and value.lexeme == '0')
 
 
-def _row(row, path, profile='v2'):
-    atoms = decode_condition(row, profile=profile)
+def _row(row, path, profile='v2', *, context):
+    atoms = decode_condition(row, profile=profile, context=context)
     return {'atoms': atoms, 'negated': row['Negated'], 'connector': row['LogicalOp'], 'path': path, 'family': row['Operator']}
+
+
+class UnsupportedFlatProjection(dict):
+    """Opaque whole-owner facet. It is never a partial list of decoded rows.
+
+    This JSON-safe marker retains raw pointers; exact raw rows remain in the
+    authenticated native artifact. It cannot be consumed as a flat row graph.
+    """
+    def __init__(self, paths, row_count):
+        super().__init__(status='unsupported', reason=UnsupportedRegexAlternatives.reason,
+                         paths=paths, row_count=row_count)
 
 
 def _rows(value, path, profile='v2'):
@@ -20,10 +31,23 @@ def _rows(value, path, profile='v2'):
         return []
     if not isinstance(value, list):
         raise ValueError('conditions must be an array')
-    rows = [_row(v, f'{path}/{i}', profile) for i, v in enumerate(value)]
-    for i, row in enumerate(rows):
-        if row['connector'] not in (('',) if i == 0 else ('AND', 'OR')):
+    rows = []; unsupported = []
+    for i, value_row in enumerate(value):
+        row_path = f'{path}/{i}'
+        try:
+            row = _row(value_row, row_path, profile, context='flat')
+        except UnsupportedRegexAlternatives:
+            # Only the dedicated post-validation signal is conservative.
+            # Continue checking all rows/connectors: a later error must fail.
+            unsupported.append(row_path)
+        else:
+            rows.append(row)
+    # Preserve the prior validation order: all row payloads precede connectors.
+    for i, value_row in enumerate(value):
+        if value_row['LogicalOp'] not in (('',) if i == 0 else ('AND', 'OR')):
             raise ValueError('invalid flat connector')
+    if unsupported:
+        return UnsupportedFlatProjection(unsupported, len(value))
     return rows
 
 
@@ -44,7 +68,7 @@ def _expression(node, path, semantic, profile='v2'):
     if kind == 'condition':
         if condition is None or children:
             raise ValueError('invalid condition node')
-        row = _row(condition, path + '/' + cond_key, profile)
+        row = _row(condition, path + '/' + cond_key, profile, context='expression')
         if row['connector']:
             raise ValueError('expression leaf connector')
         return {'kind': 'condition', 'row': row, 'path': path}

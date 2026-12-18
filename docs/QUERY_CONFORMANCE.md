@@ -55,8 +55,23 @@ channel into explicit regex. Only strictly validated fielded residual `matches`
 rows with no typed operand can enter the new channel. Present malformed, null,
 empty or mixed operands fail; a rejected typed channel never falls back to
 regex. Every root and detection expression/flat view uses the same profile.
-Existing flat grouping, erasure, deduplication and alternative-merging limits
-remain unchanged.
+Expression and flat ownership are explicit decoder contexts. For v4 only,
+strictly validated authoritative `Alternatives` preserve the documented
+same-field OR relationship with one common external flag tuple. `Value` must
+repeat the first member; every exact member is retained. Row negation applies
+to the whole OR. Ordinary typed channels keep priority and malformed members,
+flags, defaults, mixed operands or unknown fields still fail.
+
+Grouped regex flat rows remain outside the proof profile. After all row payloads
+and connectors validate, an affected whole-owner flat view becomes an explicit
+`status: unsupported` marker with raw JSON pointers and row count. It is never a
+partial decoded row list and never enters ordinary flat certification. The
+report preserves independently checked authoritative predicates, selection and
+binding facts and metadata, while affected flat and dependent warning-risk
+facets remain unproven. A later malformed row or owner still fails. Native null
+or empty `Alternatives` retain their existing scalar-default meaning; null or
+nonstring list members are invalid. Existing flat grouping, erasure,
+deduplication and alternative-merging limits remain unchanged.
 
 Public JSON has no authored modifier-chain or occurrence IDs and no explicit
 source-origin regex tag. Authentication plus whole-owner typed comparison

@@ -115,13 +115,22 @@ def _regex_tokens(value):
     return normalize_tokens(result)
 
 
-def decode_condition(row, profile='v2'):
+class UnsupportedRegexAlternatives(ValueError):
+    """A strictly validated regex group is outside this flat proof profile."""
+    reason = 'grouped_regex_flat_unsupported'
+
+
+def decode_condition(row, profile='v2', *, context='flat'):
     """Decode one complete public Condition into typed unsigned atoms.
 
     Negation and logical connectors belong to the owning expression or flat
-    trace and are deliberately not erased by this decoder's caller.
+    trace and are deliberately not erased by this decoder's caller. Only the
+    explicit v4 expression context admits documented regex OR Alternatives;
+    their flat context yields a dedicated post-validation unsupported signal.
     """
     from .json_input import Number
+    if context not in ('flat', 'expression'):
+        raise ValueError('unknown predicate ownership context')
     if profile not in ('v2', 'numeric_keyword_text_v3', 'explicit_regex_v4'):
         raise ValueError('unknown public predicate profile')
     if not isinstance(row, dict) or not _REQUIRED <= row.keys() or row.keys() - (_REQUIRED | _OPTIONAL):
@@ -186,11 +195,11 @@ def decode_condition(row, profile='v2'):
             raise ValueError('unexpected wildcard compatibility operator')
         return (('string_match', field, tokens, 'sigma-default-insensitive'),)
     if residual_regex:
-        if alternatives:
-            raise ValueError('regex alternatives outside family')
+        if alternatives and context == 'flat':
+            raise UnsupportedRegexAlternatives(UnsupportedRegexAlternatives.reason)
         flags = tuple(name for name, enabled in (('IGNORECASE', not row['CaseSensitive']),
                       ('MULTILINE', row['Multiline']), ('DOTALL', row['DotAll'])) if enabled)
-        return (('regex_match', field, value, flags),)
+        return tuple(('regex_match', field, pattern, flags) for pattern in (alternatives or [value]))
     if row['DotAll'] or op not in ('=', 'contains', 'startswith', 'endswith', 'keyword'):
         raise ValueError('unsupported string operator')
     if (op == 'keyword') != (field is None):

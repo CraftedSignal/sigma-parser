@@ -5,7 +5,7 @@ import re
 from .atoms import normalize_tokens
 from .boolean import canonical
 from .flat import check, graph
-from .projector import project
+from .projector import project, UnsupportedFlatProjection
 from .contract import validate_wrapper
 from .json_input import Number
 from .source_input import as_source_case, comparison_identity, load_frozen_v3, load_frozen_v4, validate_public_role
@@ -208,6 +208,13 @@ def _measure_owner(root):
     return {'node_count':nodes, 'payload_bytes':payload_bytes, 'max_depth':maximum_depth}
 
 
+def _check_flat_owner(expression, rows, risk):
+    if isinstance(rows, UnsupportedFlatProjection):
+        return {'verdict':'unproven', 'reason':rows['reason'],
+                'pointers':list(rows['paths']), 'risk_possible':None}
+    return check(expression, rows, risk)
+
+
 def compare_cell(expected, row, capture_verified=False):
     source_case = as_source_case(expected)
     expected = source_case.base_record
@@ -235,7 +242,7 @@ def compare_cell(expected, row, capture_verified=False):
         metadata = dict(actual['metadata'])
         if metadata['logsource'] is None: metadata['logsource'] = {'category':'','product':'','service':''}
         d['exposed_metadata'] = 'proved' if metadata == _expected_metadata(expected['exposed_metadata'], api) else 'failed'
-        root_check = check(actual['expression'], actual['conditions'], ROOT_WARNING in actual['warnings'])
+        root_check = _check_flat_owner(actual['expression'], actual['conditions'], ROOT_WARNING in actual['warnings'])
         checks = {}
         if api == 'AnalyzeQuery':
             inventory = {x['name']: x for x in expected['selection_inventory']}
@@ -246,7 +253,7 @@ def compare_cell(expected, row, capture_verified=False):
                 for name, source in inventory.items():
                     det = detections[name]
                     ownership = ownership and det['keyword'] == source['keyword'] and canonical(graph(det['expression'])) == canonical(_source_graph(public[name]['predicate']))
-                    checks[name] = check(det['expression'], det['conditions'], det['risk'])
+                    checks[name] = _check_flat_owner(det['expression'], det['conditions'], det['risk'])
             d['source_selection_ownership'] = 'proved' if ownership else 'failed'
             d['authored_selector_bindings'] = 'proved' if canonical(_selector_key(actual['selector'])) == canonical(_selector_key(_source_selector(expected['authored_condition']))) and _bindings_match(expected['authored_condition'], set(detections)) else 'failed'
         else:
