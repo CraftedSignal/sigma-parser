@@ -5,6 +5,7 @@ from pathlib import Path
 from .capture import _read_regular, digest
 from .contract import keys
 from .json_input import loads, Number
+from .atoms import CIDR_PROFILE_ID, CIDR_TEXTS
 
 PROFILE = {'id': 'numeric_keyword_text', 'version': Number('3')}
 APIS = ['ExtractConditions', 'AnalyzeQuery']
@@ -191,8 +192,9 @@ def _canonical_json(value):
     raise ValueError('unsupported canonical source value')
 
 
-def regex_public_role(record, *, publication_sha256, record_line_sha256):
-    """One deterministic source-to-public transformation; no native facts added."""
+def _public_role(record, *, publication_sha256, record_line_sha256,
+                 profile_id, certificate_schema, lower_atom):
+    """Shared source-only owner traversal and complete lowering certificate."""
     import copy
     _hash(publication_sha256); _hash(record_line_sha256)
     lowerings = []
@@ -203,23 +205,10 @@ def regex_public_role(record, *, publication_sha256, record_line_sha256):
             return {**copy.deepcopy(node), 'children':[lower(x, f'{path}/children/{i}') for i,x in enumerate(node['children'])]}
         if kind == 'not':
             return {**copy.deepcopy(node), 'child':lower(node['child'], path + '/child')}
-        if kind != 'explicit_regex':
-            if kind not in ('string_match', 'number_equal', 'boolean_equal', 'null_test'):
-                raise ValueError('unsupported source predicate')
+        if kind in ('string_match', 'number_equal', 'boolean_equal', 'null_test'):
             return copy.deepcopy(node)
-        _closed(node, frozenset('kind field_identity pattern modifier_flags occurrence_ids case_policy pattern_policy runtime_match_scope'.split()))
-        flags = node['modifier_flags']; occurrences = node['occurrence_ids']
-        if (type(node['field_identity']) is not str or not node['field_identity'] or
-            type(node['pattern']) is not str or type(flags) is not list or
-            any(type(f) is not str or f not in REGEX_FLAGS for f in flags) or len(flags) != len(set(flags)) or
-            type(occurrences) is not list or not occurrences or any(type(x) is not str or not x for x in occurrences) or
-            node['case_policy'] != 'regex-default-sensitive' or
-            node['pattern_policy'] != 'opaque-preserve-decoded-text-no-inserted-anchors-or-wildcards' or
-            node['runtime_match_scope'] != 'not-established-by-source-type'):
-            raise ValueError('invalid explicit regex source contract')
-        public = {key:copy.deepcopy(node[key]) for key in ('field_identity','pattern','occurrence_ids')}
-        public.update(kind='regex_match', modifier_flags=[f for f in REGEX_FLAGS if f in flags])
-        lowerings.append({'path':path, 'occurrence_ids':copy.deepcopy(occurrences),
+        public = lower_atom(node)
+        lowerings.append({'path':path, 'occurrence_ids':copy.deepcopy(node['occurrence_ids']),
                           'source_atom_sha256':digest(_canonical_json(node).encode('utf-8')),
                           'public_atom':copy.deepcopy(public),
                           'changed_fields':[key for key in sorted(set(node) | set(public)) if node.get(key) != public.get(key)]})
@@ -228,8 +217,8 @@ def regex_public_role(record, *, publication_sha256, record_line_sha256):
     selections = []
     for i, selection in enumerate(record['selection_inventory']):
         selections.append({**copy.deepcopy(selection), 'predicate':lower(selection['predicate'], f'/selection_inventory/{i}/predicate')})
-    certificate = {'schema':'sigma-explicit-regex-public-role-certificate-v1',
-                   'profile_id':REGEX_PROFILE_ID, 'case_id':record['case_id'],
+    certificate = {'schema':certificate_schema,
+                   'profile_id':profile_id, 'case_id':record['case_id'],
                    'input_sha256':record['input_sha256'], 'publication_sha256':publication_sha256,
                    'source_record_line_sha256':record_line_sha256,
                    'source_record_canonical_sha256':digest(_canonical_json(record).encode('utf-8')),
@@ -238,11 +227,58 @@ def regex_public_role(record, *, publication_sha256, record_line_sha256):
     return {'resolved_predicate':root, 'selection_inventory':selections}, certificate
 
 
-def _require_role_context(context, require_production):
+def _regex_atom_role(node):
+    import copy
+    if node.get('kind') != 'explicit_regex':
+        raise ValueError('unsupported source predicate')
+    _closed(node, frozenset('kind field_identity pattern modifier_flags occurrence_ids case_policy pattern_policy runtime_match_scope'.split()))
+    flags = node['modifier_flags']; occurrences = node['occurrence_ids']
+    if (type(node['field_identity']) is not str or not node['field_identity'] or
+        type(node['pattern']) is not str or type(flags) is not list or
+        any(type(f) is not str or f not in REGEX_FLAGS for f in flags) or len(flags) != len(set(flags)) or
+        type(occurrences) is not list or not occurrences or any(type(x) is not str or not x for x in occurrences) or
+        node['case_policy'] != 'regex-default-sensitive' or
+        node['pattern_policy'] != 'opaque-preserve-decoded-text-no-inserted-anchors-or-wildcards' or
+        node['runtime_match_scope'] != 'not-established-by-source-type'):
+        raise ValueError('invalid explicit regex source contract')
+    public = {key:copy.deepcopy(node[key]) for key in ('field_identity','pattern','occurrence_ids')}
+    public.update(kind='regex_match', modifier_flags=[f for f in REGEX_FLAGS if f in flags])
+    return public
+
+
+def regex_public_role(record, *, publication_sha256, record_line_sha256):
+    """One deterministic source-to-public transformation; no native facts added."""
+    return _public_role(record, publication_sha256=publication_sha256, record_line_sha256=record_line_sha256,
+                        profile_id=REGEX_PROFILE_ID, certificate_schema='sigma-explicit-regex-public-role-certificate-v1',
+                        lower_atom=_regex_atom_role)
+
+
+def _cidr_atom_role(node):
+    import copy
+    _closed(node, frozenset('kind field_identity cidr_text value_policy runtime_match_scope occurrence_ids'.split()))
+    occurrences = node['occurrence_ids']
+    if (node['kind'] != 'cidr' or type(node['field_identity']) is not str or not node['field_identity'] or
+        type(node['cidr_text']) is not str or node['cidr_text'] not in CIDR_TEXTS or
+        node['value_policy'] != 'opaque-exact-decoded-text' or
+        node['runtime_match_scope'] != 'not-established-by-source-type' or
+        type(occurrences) is not list or not occurrences or any(type(x) is not str or not x for x in occurrences)):
+        raise ValueError('invalid finite CIDR source contract')
+    return {'kind':'cidr_match', **{key:copy.deepcopy(node[key]) for key in ('field_identity','cidr_text','occurrence_ids')}}
+
+
+def cidr_public_role(record, *, publication_sha256, record_line_sha256):
+    """Finite source-fixture role only: no production publication is admitted."""
+    return _public_role(record, publication_sha256=publication_sha256, record_line_sha256=record_line_sha256,
+                        profile_id=CIDR_PROFILE_ID, certificate_schema='sigma-cidr-finite-public-role-certificate-v1',
+                        lower_atom=_cidr_atom_role)
+
+
+def _require_role_context(context, require_production, *, production_mode='verified-additive-source-v4'):
     if type(require_production) is not bool or not isinstance(context, SourceRoleContext):
         raise ValueError('missing or invalid independent source role context')
-    if (context.mode not in ('verified-additive-source-v4', 'finite-unadmitted') or
-        (require_production and context.mode != 'verified-additive-source-v4')):
+    allowed_modes = ('finite-unadmitted',) if production_mode is None else ('finite-unadmitted', production_mode)
+    if (context.mode not in allowed_modes or
+        (require_production and (production_mode is None or context.mode != production_mode))):
         raise ValueError('source role context is not admitted for this validation')
     _hash(context.publication_sha256); _hash(context.source_record_line_sha256)
     return context
@@ -250,17 +286,21 @@ def _require_role_context(context, require_production):
 
 def validate_public_role(case, *, require_production=True):
     """Reject mutable/forged transformed views before using the profile capability."""
-    if case.profile_id != REGEX_PROFILE_ID: return
+    if case.profile_id not in (REGEX_PROFILE_ID, CIDR_PROFILE_ID): return
+    finite_cidr = case.profile_id == CIDR_PROFILE_ID
+    role = 'CIDR' if finite_cidr else 'regex'
     cert = case.lowering_certificate
-    if type(cert) is not dict: raise ValueError('missing regex role certificate')
-    context = _require_role_context(case.public_role_context, require_production)
+    if type(cert) is not dict: raise ValueError(f'missing {role} role certificate')
+    context = _require_role_context(case.public_role_context, require_production,
+                                    production_mode=None if finite_cidr else 'verified-additive-source-v4')
     if (cert.get('publication_sha256') != context.publication_sha256 or
         cert.get('source_record_line_sha256') != context.source_record_line_sha256):
-        raise ValueError('regex certificate independent source identity mismatch')
-    view, expected = regex_public_role(case.base_record,
+        raise ValueError(f'{role} certificate independent source identity mismatch')
+    transform = cidr_public_role if finite_cidr else regex_public_role
+    view, expected = transform(case.base_record,
         publication_sha256=context.publication_sha256, record_line_sha256=context.source_record_line_sha256)
     if cert != expected or case.public_role_view != view:
-        raise ValueError('regex public role certificate mismatch')
+        raise ValueError(f'{role} public role certificate mismatch')
 
 
 def load_frozen_v4(*, delta_bytes, accounting_bytes, additive_complete_bytes,

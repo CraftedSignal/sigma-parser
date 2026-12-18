@@ -2,7 +2,7 @@
 
 import re
 from . import contract as c
-from .atoms import decode_condition, UnsupportedRegexAlternatives
+from .atoms import decode_condition, UnsupportedFlatAlternatives, UnsupportedRegexAlternatives
 from .json_input import Number
 
 
@@ -21,8 +21,8 @@ class UnsupportedFlatProjection(dict):
     This JSON-safe marker retains raw pointers; exact raw rows remain in the
     authenticated native artifact. It cannot be consumed as a flat row graph.
     """
-    def __init__(self, paths, row_count):
-        super().__init__(status='unsupported', reason=UnsupportedRegexAlternatives.reason,
+    def __init__(self, paths, row_count, reason=UnsupportedRegexAlternatives.reason):
+        super().__init__(status='unsupported', reason=reason,
                          paths=paths, row_count=row_count)
 
 
@@ -31,15 +31,16 @@ def _rows(value, path, profile='v2'):
         return []
     if not isinstance(value, list):
         raise ValueError('conditions must be an array')
-    rows = []; unsupported = []
+    rows = []; unsupported = []; reason = None
     for i, value_row in enumerate(value):
         row_path = f'{path}/{i}'
         try:
             row = _row(value_row, row_path, profile, context='flat')
-        except UnsupportedRegexAlternatives:
+        except UnsupportedFlatAlternatives as error:
             # Only the dedicated post-validation signal is conservative.
             # Continue checking all rows/connectors: a later error must fail.
             unsupported.append(row_path)
+            reason = error.reason
         else:
             rows.append(row)
     # Preserve the prior validation order: all row payloads precede connectors.
@@ -47,7 +48,7 @@ def _rows(value, path, profile='v2'):
         if value_row['LogicalOp'] not in (('',) if i == 0 else ('AND', 'OR')):
             raise ValueError('invalid flat connector')
     if unsupported:
-        return UnsupportedFlatProjection(unsupported, len(value))
+        return UnsupportedFlatProjection(unsupported, len(value), reason)
     return rows
 
 

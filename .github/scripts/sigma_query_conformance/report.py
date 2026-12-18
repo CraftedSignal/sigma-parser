@@ -2,7 +2,7 @@
 
 import json
 import re
-from .atoms import normalize_tokens
+from .atoms import normalize_tokens, CIDR_PROFILE_ID
 from .boolean import canonical
 from .flat import check, graph
 from .projector import project, UnsupportedFlatProjection
@@ -28,6 +28,8 @@ def _source_graph(node):
         atom = (kind, field, tokens, node['case_policy'])
     elif kind == 'regex_match':
         atom = (kind, field, node['pattern'], tuple(node['modifier_flags']))
+    elif kind == 'cidr_match':
+        atom = (kind, field, node['cidr_text'])
     elif kind == 'number_equal':
         atom = (kind, field, node['number_text'])
     elif kind == 'boolean_equal':
@@ -215,7 +217,7 @@ def _check_flat_owner(expression, rows, risk):
     return check(expression, rows, risk)
 
 
-def compare_cell(expected, row, capture_verified=False):
+def compare_cell(expected, row, capture_verified=False, *, require_production=True):
     source_case = as_source_case(expected)
     expected = source_case.base_record
     d = {name: 'unproven' for name in DIMENSIONS}; reasons = []
@@ -233,7 +235,7 @@ def compare_cell(expected, row, capture_verified=False):
     if not identity:
         return {'dimensions':d, 'reasons':['identity_mismatch']}
     try:
-        validate_public_role(source_case)
+        validate_public_role(source_case, require_production=require_production)
         actual = project(row['raw_result'], api, profile=source_case.profile_id)
         owner_metrics = {'root':_measure_owner(actual['expression'])}
         if api == 'AnalyzeQuery':
@@ -271,7 +273,7 @@ def compare_cell(expected, row, capture_verified=False):
     result = {'dimensions': d, 'reasons': sorted(set(reasons))}
     if 'root_check' in locals():
         result['witness_refs'] = [{'owner':'root', **root_check}] + [{'owner':name, **check_result} for name, check_result in sorted(checks.items())]
-    if source_case.profile_id == 'explicit_regex_v4':
+    if source_case.profile_id in ('explicit_regex_v4', CIDR_PROFILE_ID):
         result['public_role_certificate'] = source_case.lowering_certificate
     if 'actual' in locals() and 'recursion_depth_unproven' not in reasons: result['actual_facts'] = actual
     if 'owner_metrics' in locals(): result['owner_metrics'] = owner_metrics

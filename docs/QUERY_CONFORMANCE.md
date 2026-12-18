@@ -8,6 +8,24 @@ hashes of changed comparator modules; it does not change the acquisition,
 source authority, source pins or semantic profile. A comparator revision never
 relabels the revision of an existing native acquisition.
 
+The finite-only `cidr_finite_v5` consumer development path has no production
+reader, comparison policy or CLI admission. Its manually authored fixtures use
+eight exact source-audited CIDR strings; `cidrmatch` retains field and decoded
+text in a distinct `cidr_match` role without network evaluation. Source role
+certificates reuse the owner traversal and independent publication/line context,
+but validation rejects this profile by default. Finite callers must explicitly
+set `require_production=False` with a `finite-unadmitted` context. This cannot
+establish source publication authority or native capture provenance.
+
+CIDR expression Alternatives are OR with row negation outside the group.
+Grouped flat CIDR rows use `grouped_cidr_flat_unsupported` only after complete
+payload and connector validation. The whole owner is opaque; later malformed
+rows or owners still fail. Authoritative predicates, source/selection/selector
+identity and metadata checks remain independent. Flat and dependent warning
+facets remain unproven under the existing flat policy. Scalar controls exercise
+that unchanged policy only for their finite owners. No production CIDR coverage,
+broader CIDR grammar, normalization or backend execution is claimed.
+
 The opt-in `source-profile-v4.json` composes the unchanged 2923 v3 cases with one
 reviewed, hash-pinned source-v4 delta of 81 cases. Its accounting retains all 3110
 streams and both APIs, including 106 unselected streams. It authenticates the
