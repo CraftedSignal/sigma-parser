@@ -1,0 +1,33 @@
+{
+  "acquisition_policy_sha256": "779915e135e8ca625ea9265de5c8b839f1a59662ba05d6bdc4d39aacbdee2b1e",
+  "comparison_code_sha256": {
+    "__init__.py": "49338f61297430efae4900bf71c080eba2204f62d285b61fd2fb6e2da81d5f57",
+    "atoms.py": "cdd43edeb479ac2edaa0e8dd083e0b7d7420361c9d0a539b9df72bf813e8e27a",
+    "boolean.py": "010dcb3725a2ce35f133f2aca5b0f2c6d003ff0a999b273590722ea2e40c8538",
+    "capture.py": "487808a6fa28a6f15cc6add280a2cfdbed1d3b094ebb03db40131470199d665f",
+    "contract.py": "50f69257d74e5534d8bc60cdaf787061e289718018266ad1971abb78eeb1acd3",
+    "flat.py": "5bdd7c8bcdcfd3ce93fd14f2c02957382cf92a0bd445abfafb322a04a6e72b0b",
+    "json_input.py": "1167c6ef3ce5f601f03b1416075c20833baac41338d8c896a5d1cff79e80ac27",
+    "projector.py": "8e9656ecf7c90de0fdb7f6dc2c864af2d25def2b1a67343079f1976d785a4e23",
+    "report.py": "ee4356924bdc893ed0d2d8b21a1b8ca429923444be00109a01704dfa923ccbd7",
+    "source_input.py": "18fc0b92ce19ff7a34ddca747614244c0cd5b7a4eeadfd9fb9cfd8855b5f27ef"
+  },
+  "profile": {
+    "id": "numeric_keyword_text",
+    "version": 3
+  },
+  "schema": "sigma-fixed-v3-comparison-v1",
+  "source_authority": {
+    "amendment_sha256": "683d1750599851d6110604b9de12920f56c14aa37c676838d73ddb1c35658c43",
+    "source_proof_sha256": "66f25a11ea24ec6bd7d0338a2f50e44f646c74b6176bcdb8ee94996ae7a3fe24"
+  },
+  "source_pins": {
+    "base_expected_sha256": "ca1133d90a73a5bcacca72db4001b7f88db0ff718ca3b5527a9267a91c627f35",
+    "base_population_sha256": "35127a3876a18877ac8f86c125fa2f02592fe9cb12994efe446f452a492fda3b",
+    "complete_sha256": "d200d7fc04e4668f350b0027b8efb29750c557845311f0084c9d307561129ca2",
+    "expected_sha256": "198b12a47538f8c0516196d6b07b9dc51752e81051377a25b56839b523b63138",
+    "master_identity_sha256": "2a879bdcb2a14cf701519340b3ad4611b6a2f76a5f82ae2fe2f44a143ac62c44",
+    "population_sha256": "3ad79da8a003f7942e01f4550527c6fcd137c6ae836c998b68c14a76d3443c83",
+    "reference_head": "2b8f7ede906e3037c98c8b2e4b850c5a98d900a3"
+  }
+}

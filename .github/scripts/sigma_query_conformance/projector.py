@@ -2,7 +2,7 @@
 
 import re
 from . import contract as c
-from .atoms import decode_condition
+from .atoms import decode_condition, UnsupportedRegexAlternatives
 from .json_input import Number
 
 
@@ -10,24 +10,48 @@ def _zero(value):
     return (type(value) is int and value == 0) or (isinstance(value, Number) and value.lexeme == '0')
 
 
-def _row(row, path):
-    atoms = decode_condition(row)
+def _row(row, path, profile='v2', *, context):
+    atoms = decode_condition(row, profile=profile, context=context)
     return {'atoms': atoms, 'negated': row['Negated'], 'connector': row['LogicalOp'], 'path': path, 'family': row['Operator']}
 
 
-def _rows(value, path):
+class UnsupportedFlatProjection(dict):
+    """Opaque whole-owner facet. It is never a partial list of decoded rows.
+
+    This JSON-safe marker retains raw pointers; exact raw rows remain in the
+    authenticated native artifact. It cannot be consumed as a flat row graph.
+    """
+    def __init__(self, paths, row_count):
+        super().__init__(status='unsupported', reason=UnsupportedRegexAlternatives.reason,
+                         paths=paths, row_count=row_count)
+
+
+def _rows(value, path, profile='v2'):
     if value is None:
         return []
     if not isinstance(value, list):
         raise ValueError('conditions must be an array')
-    rows = [_row(v, f'{path}/{i}') for i, v in enumerate(value)]
-    for i, row in enumerate(rows):
-        if row['connector'] not in (('',) if i == 0 else ('AND', 'OR')):
+    rows = []; unsupported = []
+    for i, value_row in enumerate(value):
+        row_path = f'{path}/{i}'
+        try:
+            row = _row(value_row, row_path, profile, context='flat')
+        except UnsupportedRegexAlternatives:
+            # Only the dedicated post-validation signal is conservative.
+            # Continue checking all rows/connectors: a later error must fail.
+            unsupported.append(row_path)
+        else:
+            rows.append(row)
+    # Preserve the prior validation order: all row payloads precede connectors.
+    for i, value_row in enumerate(value):
+        if value_row['LogicalOp'] not in (('',) if i == 0 else ('AND', 'OR')):
             raise ValueError('invalid flat connector')
+    if unsupported:
+        return UnsupportedFlatProjection(unsupported, len(value))
     return rows
 
 
-def _expression(node, path, semantic):
+def _expression(node, path, semantic, profile='v2'):
     fields = c.SEM_EXPR_FIELDS if semantic else c.PARSE_EXPR_FIELDS
     required = ('kind',) if semantic else fields
     c.keys(node, fields, required)
@@ -44,13 +68,13 @@ def _expression(node, path, semantic):
     if kind == 'condition':
         if condition is None or children:
             raise ValueError('invalid condition node')
-        row = _row(condition, path + '/' + cond_key)
+        row = _row(condition, path + '/' + cond_key, profile, context='expression')
         if row['connector']:
             raise ValueError('expression leaf connector')
         return {'kind': 'condition', 'row': row, 'path': path}
     if kind not in ('and', 'or', 'not') or condition is not None or (len(children) != 1 if kind == 'not' else not children):
         raise ValueError('invalid expression union')
-    return {'kind': kind, 'children': [_expression(x, f'{path}/{child_key}/{i}', semantic) for i, x in enumerate(children)], 'path': path}
+    return {'kind': kind, 'children': [_expression(x, f'{path}/{child_key}/{i}', semantic, profile) for i, x in enumerate(children)], 'path': path}
 
 
 def _selector(node, path):
@@ -138,7 +162,7 @@ def _ledger(value, path='', disposition='structural'):
             yield from _ledger(child, path + '/' + str(i), disposition)
 
 
-def project(raw, api, contract=None):
+def project(raw, api, contract=None, profile='v2'):
     """Project only actual public data, returning local JSON-pointer witnesses."""
     if api not in ('ExtractConditions', 'AnalyzeQuery'):
         raise ValueError('unknown API')
@@ -162,9 +186,9 @@ def project(raw, api, contract=None):
     key = lower('expression', 'Expression')
     if raw.get(key) is None:
         raise ValueError('missing expression')
-    expr = _expression(raw[key], '/' + key, semantic)
+    expr = _expression(raw[key], '/' + key, semantic, profile)
     key = lower('conditions', 'Conditions')
-    rows = _rows(raw.get(key), '/' + key)
+    rows = _rows(raw.get(key), '/' + key, profile)
     warnings = c.strings(raw.get(lower('warnings', 'Warnings')))
     result = {'expression': expr, 'conditions': rows, 'metadata': _metadata(raw, semantic), 'warnings': warnings}
     if semantic:
@@ -180,8 +204,8 @@ def project(raw, api, contract=None):
             if c.flag(det.get('expression_incomplete', False)):
                 raise ValueError('incomplete detection')
             prefix = f'/detections/{i}'
-            named[name] = {'expression': _expression(det['expression'], prefix + '/expression', True),
-                           'conditions': _rows(det.get('conditions'), prefix + '/conditions'),
+            named[name] = {'expression': _expression(det['expression'], prefix + '/expression', True, profile),
+                           'conditions': _rows(det.get('conditions'), prefix + '/conditions', profile),
                            'keyword': c.flag(det.get('keyword', False)),
                            'risk': c.flag(det.get('conditions_may_lose_grouping', False))}
         if raw.get('condition_expression') is None:

@@ -5,10 +5,10 @@ import re
 from .atoms import normalize_tokens
 from .boolean import canonical
 from .flat import check, graph
-from .projector import project
+from .projector import project, UnsupportedFlatProjection
 from .contract import validate_wrapper
 from .json_input import Number
-from .source_input import as_source_case, comparison_identity, load_frozen_v3
+from .source_input import as_source_case, comparison_identity, load_frozen_v3, load_frozen_v4, validate_public_role
 
 DIMENSIONS = ('source_identity', 'source_provenance', 'original_input_consumption',
               'native_capture_and_status', 'typed_root_predicate', 'authored_selector_bindings',
@@ -26,6 +26,8 @@ def _source_graph(node):
     if kind == 'string_match':
         tokens = normalize_tokens([{'kind': t['kind'], **({'value': t['text']} if t['kind'] == 'literal' else {})} for t in node['tokens']])
         atom = (kind, field, tokens, node['case_policy'])
+    elif kind == 'regex_match':
+        atom = (kind, field, node['pattern'], tuple(node['modifier_flags']))
     elif kind == 'number_equal':
         atom = (kind, field, node['number_text'])
     elif kind == 'boolean_equal':
@@ -206,6 +208,13 @@ def _measure_owner(root):
     return {'node_count':nodes, 'payload_bytes':payload_bytes, 'max_depth':maximum_depth}
 
 
+def _check_flat_owner(expression, rows, risk):
+    if isinstance(rows, UnsupportedFlatProjection):
+        return {'verdict':'unproven', 'reason':rows['reason'],
+                'pointers':list(rows['paths']), 'risk_possible':None}
+    return check(expression, rows, risk)
+
+
 def compare_cell(expected, row, capture_verified=False):
     source_case = as_source_case(expected)
     expected = source_case.base_record
@@ -224,7 +233,8 @@ def compare_cell(expected, row, capture_verified=False):
     if not identity:
         return {'dimensions':d, 'reasons':['identity_mismatch']}
     try:
-        actual = project(row['raw_result'], api)
+        validate_public_role(source_case)
+        actual = project(row['raw_result'], api, profile=source_case.profile_id)
         owner_metrics = {'root':_measure_owner(actual['expression'])}
         if api == 'AnalyzeQuery':
             owner_metrics['detections'] = {name:_measure_owner(det['expression']) for name,det in actual['detections'].items()}
@@ -232,7 +242,7 @@ def compare_cell(expected, row, capture_verified=False):
         metadata = dict(actual['metadata'])
         if metadata['logsource'] is None: metadata['logsource'] = {'category':'','product':'','service':''}
         d['exposed_metadata'] = 'proved' if metadata == _expected_metadata(expected['exposed_metadata'], api) else 'failed'
-        root_check = check(actual['expression'], actual['conditions'], ROOT_WARNING in actual['warnings'])
+        root_check = _check_flat_owner(actual['expression'], actual['conditions'], ROOT_WARNING in actual['warnings'])
         checks = {}
         if api == 'AnalyzeQuery':
             inventory = {x['name']: x for x in expected['selection_inventory']}
@@ -243,7 +253,7 @@ def compare_cell(expected, row, capture_verified=False):
                 for name, source in inventory.items():
                     det = detections[name]
                     ownership = ownership and det['keyword'] == source['keyword'] and canonical(graph(det['expression'])) == canonical(_source_graph(public[name]['predicate']))
-                    checks[name] = check(det['expression'], det['conditions'], det['risk'])
+                    checks[name] = _check_flat_owner(det['expression'], det['conditions'], det['risk'])
             d['source_selection_ownership'] = 'proved' if ownership else 'failed'
             d['authored_selector_bindings'] = 'proved' if canonical(_selector_key(actual['selector'])) == canonical(_selector_key(_source_selector(expected['authored_condition']))) and _bindings_match(expected['authored_condition'], set(detections)) else 'failed'
         else:
@@ -261,6 +271,8 @@ def compare_cell(expected, row, capture_verified=False):
     result = {'dimensions': d, 'reasons': sorted(set(reasons))}
     if 'root_check' in locals():
         result['witness_refs'] = [{'owner':'root', **root_check}] + [{'owner':name, **check_result} for name, check_result in sorted(checks.items())]
+    if source_case.profile_id == 'explicit_regex_v4':
+        result['public_role_certificate'] = source_case.lowering_certificate
     if 'actual' in locals() and 'recursion_depth_unproven' not in reasons: result['actual_facts'] = actual
     if 'owner_metrics' in locals(): result['owner_metrics'] = owner_metrics
     return result
@@ -431,34 +443,50 @@ def main():
     for name in ('repo', 'policy', 'expectations', 'population', 'provenance-proof', 'native-results', 'capture',
                  'capture-sha256', 'expected-head', 'expected-tree', 'expected-common', 'output-dir'):
         parser.add_argument('--' + name, required=True)
-    for name in ('comparison-policy', 'source-complete', 'base-expectations', 'base-population'):
+    for name in ('comparison-policy', 'source-complete', 'base-expectations', 'base-population',
+                 'source-delta', 'source-accounting', 'additive-source-complete', 'additive-source-proof'):
         parser.add_argument('--' + name)
     args = parser.parse_args()
     source_options = (args.comparison_policy, args.source_complete, args.base_expectations, args.base_population)
+    additive_options = (args.source_delta, args.source_accounting, args.additive_source_complete, args.additive_source_proof)
+    if any(additive_options) and (not all(additive_options) or not all(source_options)):
+        parser.error('additive v4 requires all v3 and additive source options')
     if any(source_options) and not all(source_options):
         parser.error('v3 requires comparison-policy, source-complete, base-expectations and base-population')
     started = time.monotonic()
     repo = _safe_path(args.repo).resolve(strict=True)
     capture_dir = _safe_path(args.capture).parent
     input_paths = [args.policy, args.expectations, args.population, args.provenance_proof, args.native_results, args.capture, capture_dir / 'stdout.bin', capture_dir / 'stderr.bin']
-    input_paths.extend(path for path in source_options if path is not None)
+    input_paths.extend(path for path in (*source_options, *additive_options) if path is not None)
     distinct_inputs([path for path in input_paths if Path(path).exists()])
     policy_bytes = _read_regular(Path(args.policy)); policy = loads(policy_bytes)
     comparison = None
     if args.comparison_policy:
         config, comparison = comparison_identity(_read_regular(Path(args.comparison_policy)), policy_bytes)
         pins = config['source_pins']
+        additive = config['schema'] == 'sigma-fixed-additive-v4-comparison-v1'
+        if additive != all(additive_options):
+            parser.error('comparison profile/additive source options mismatch')
         # Keep the actual acquisition policy's original source inputs bound.
         if (pins['base_expected_sha256'] != policy['source_expectation_v2_sha256'] or
             pins['base_population_sha256'] != policy['population_v2_sha256']):
             raise ValueError('acquisition/base source pin mismatch')
         expected_bytes = _pinned(args.expectations, pins['expected_sha256'])
         population_bytes = _pinned(args.population, pins['population_sha256'])
-        population, expected, source_identity = load_frozen_v3(
+        legacy_source = dict(
             expected_bytes=expected_bytes, population_bytes=population_bytes,
             complete_bytes=_pinned(args.source_complete, pins['complete_sha256']),
             base_expected_bytes=_pinned(args.base_expectations, pins['base_expected_sha256']),
             base_population_bytes=_pinned(args.base_population, pins['base_population_sha256']), pins=pins)
+        if additive:
+            extra = config['additive_source_pins']
+            population, expected, source_identity = load_frozen_v4(**legacy_source, additive_pins=extra,
+                delta_bytes=_pinned(args.source_delta, extra['delta_sha256']),
+                accounting_bytes=_pinned(args.source_accounting, extra['accounting_sha256']),
+                additive_complete_bytes=_pinned(args.additive_source_complete, extra['complete_sha256']),
+                source_proof_bytes=_pinned(args.additive_source_proof, extra['source_proof_sha256']))
+        else:
+            population, expected, source_identity = load_frozen_v3(**legacy_source)
         source_identity['source_authority'] = config['source_authority']
     else:
         expected_bytes = _pinned(args.expectations, policy['source_expectation_v2_sha256'])
@@ -494,7 +522,8 @@ def main():
     if malformed: issues.append('malformed_native_lines')
     try: check_matrix(manifest, native, args.expected_head)
     except (ValueError, KeyError, TypeError): issues.append('native_matrix_invalid')
-    if len(population) != 3110 or len(expected) != 2923: raise ValueError('fixed population count mismatch')
+    expected_count = 3004 if all(additive_options) else 2923
+    if len(population) != 3110 or len(expected) != expected_count: raise ValueError('fixed population count mismatch')
     source_map = {x['case_id']:x['input_sha256'] for x in manifest['cases']}
     population_map = {x['case_id']:x['input_sha256'] for x in population}
     if len(population_map) != len(population) or population_map != source_map:
