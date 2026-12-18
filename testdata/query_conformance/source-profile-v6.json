@@ -1,0 +1,70 @@
+{
+  "acquisition_policy_sha256": "779915e135e8ca625ea9265de5c8b839f1a59662ba05d6bdc4d39aacbdee2b1e",
+  "additive_source_pins": {
+    "accounting_sha256": "b83bb130ebaf2b4055463ea7eade5ee2964915c2e71fbd17e5f92545b3cdceca",
+    "approved_author_freeze_sha256": "d77c61c4cad814cae21bff00f3f57beb27b5a520e01e35e5433f2e1ad60c7340",
+    "complete_sha256": "9b2b6500d8819a59ccafa7e8f632c0d03f8f5dfdc1a057806659ce4448ddd71a",
+    "delta_sha256": "be1c2e74b324f48171d21f080d284fea71ecf10e6565d2635384987dc2e55a11",
+    "source_proof_sha256": "806e937dced252d55ea8543b83dc46bd3511e2b78a637c00c90b44bf720eba99"
+  },
+  "cidr_source_pins": {
+    "cidr_accounting_sha256": "b5c551c0adac22d7a5a3b0e88678c4aca1d8239c2cda39593b0557fbffbeeda3",
+    "cidr_authorization_sha256": "1b83a2118e6c18ac30bff9e400c37a38f7ff972e25e9efeff7bf9a2a4bdea1b7",
+    "cidr_complete_sha256": "3813fa18f29f03012ab7b3710c2c2efbb2bc25115554afc02fdbb576fcc86371",
+    "cidr_delta_sha256": "01e26d63f9ac1c12e5bb7b9ee3e660d7a9520e3a1ee967d0cb7955d80635134c",
+    "cidr_freeze_sha256": "50350943d4ecfe11ff059e9e8cbbe20a18424fbd684a4c2aedc85f6557e21efc",
+    "cidr_proof_sha256": "f16f1e3e9abb97ee2157b5b977c1356243043b271d05edff098d2e6ee20412e0",
+    "cidr_review_sha256": "6ee9e640f4b4c453b61481fe89a14b260eda7c4845744162c3c8a6b870421a13",
+    "prior_authorization_sha256": "d2e6ba5af6613344530d5044129b388934c9c143610fdbb179f85a10a0a25c29",
+    "source_authorization_checkout": ".worktrees/sigma-explicit-regex-consumer-20261218",
+    "source_checkout_path": "/Users/niels/Source/craftedsignal/.worktrees/sigma-explicit-regex-consumer-20261218",
+    "source_content_head": "7720327f21cdfe8540631c60ece341bf2078c22d",
+    "source_content_tree": "82036907502e80905cdbf4f8861cddf8cbe895be"
+  },
+  "comparison_code_sha256": {
+    "__init__.py": "49338f61297430efae4900bf71c080eba2204f62d285b61fd2fb6e2da81d5f57",
+    "atoms.py": "82b8b0648973fdd818516ec4164efe1a973c81b9a848d8ca73bc801cde8d8823",
+    "boolean.py": "010dcb3725a2ce35f133f2aca5b0f2c6d003ff0a999b273590722ea2e40c8538",
+    "capture.py": "487808a6fa28a6f15cc6add280a2cfdbed1d3b094ebb03db40131470199d665f",
+    "contract.py": "50f69257d74e5534d8bc60cdaf787061e289718018266ad1971abb78eeb1acd3",
+    "flat.py": "5bdd7c8bcdcfd3ce93fd14f2c02957382cf92a0bd445abfafb322a04a6e72b0b",
+    "json_input.py": "1167c6ef3ce5f601f03b1416075c20833baac41338d8c896a5d1cff79e80ac27",
+    "projector.py": "48cc237934f82567c6844730a513b029ccedf8e38571fc013733021b0aa058aa",
+    "report.py": "3d84f3a97b69055fb6607eda11bfd596a7579ef3da9af7d75fec3d983f120e10",
+    "source_input.py": "38bb66f965e0c063f6f022d279faceea0204c4bf5337ba7e4b6bb596a0a27708"
+  },
+  "fieldref_source_pins": {
+    "fieldref_accounting_sha256": "27ff352c883e150df465f6d0afc61ca7067f9cca6172520d6cb9bb0c3eec80fa",
+    "fieldref_authorization_sha256": "a701c847df9095801833636b4e82514d6bc43e4b776452a5aa9674be7d1f4a72",
+    "fieldref_complete_sha256": "b9ca77beff39819fefd71659ef8619276c21ca8196b26b53c02054da08558d54",
+    "fieldref_delta_sha256": "be4bfeec11a9f3a85b87011ae99b3d044259f6d6ae490a97bd2e84ec09404715",
+    "fieldref_freeze_sha256": "d13c9a619d19692b173c4af35424a0dbc878e91ddd55d8270b1f33a5bc2c629e",
+    "fieldref_proof_sha256": "1b83d9b27a3c292b1428857ff7811cd3c559d2a9c40dfa7d24843705a3ce7093",
+    "fieldref_reuse_sha256": "f7d084460fb664ab38664a37145b6febc7a472f6a5d35818cfc976bd847fcf79",
+    "fieldref_review_sha256": "fb33a4ae5f56117463d3ef7e52367639208930e8c789eb2d50247c13931e8d47",
+    "prior_lineage_sha256": "9aac20adb727ab7e02785036aa79f36ee2b23c9b76ec01cd41c4414b27def73e",
+    "prior_proof_sha256": "c75fba8974146af9bedf09aa5e27d16a0c9b970e95145ee2b45874c702f291b1",
+    "source_authorization_checkout": ".worktrees/sigma-explicit-regex-consumer-20261218",
+    "source_checkout_path": "/Users/niels/Source/craftedsignal/.worktrees/sigma-explicit-regex-consumer-20261218",
+    "source_content_head": "7720327f21cdfe8540631c60ece341bf2078c22d",
+    "source_content_tree": "82036907502e80905cdbf4f8861cddf8cbe895be"
+  },
+  "profile": {
+    "id": "fieldref_additive",
+    "version": 6
+  },
+  "schema": "sigma-fixed-additive-v6-comparison-v1",
+  "source_authority": {
+    "amendment_sha256": "683d1750599851d6110604b9de12920f56c14aa37c676838d73ddb1c35658c43",
+    "source_proof_sha256": "66f25a11ea24ec6bd7d0338a2f50e44f646c74b6176bcdb8ee94996ae7a3fe24"
+  },
+  "source_pins": {
+    "base_expected_sha256": "ca1133d90a73a5bcacca72db4001b7f88db0ff718ca3b5527a9267a91c627f35",
+    "base_population_sha256": "35127a3876a18877ac8f86c125fa2f02592fe9cb12994efe446f452a492fda3b",
+    "complete_sha256": "d200d7fc04e4668f350b0027b8efb29750c557845311f0084c9d307561129ca2",
+    "expected_sha256": "198b12a47538f8c0516196d6b07b9dc51752e81051377a25b56839b523b63138",
+    "master_identity_sha256": "2a879bdcb2a14cf701519340b3ad4611b6a2f76a5f82ae2fe2f44a143ac62c44",
+    "population_sha256": "3ad79da8a003f7942e01f4550527c6fcd137c6ae836c998b68c14a76d3443c83",
+    "reference_head": "2b8f7ede906e3037c98c8b2e4b850c5a98d900a3"
+  }
+}

@@ -2,13 +2,13 @@
 
 import json
 import re
-from .atoms import normalize_tokens, CIDR_PROFILE_ID, CIDR_PRODUCTION_PROFILE_ID, FIELDREF_PROFILE_ID
+from .atoms import normalize_tokens, CIDR_PROFILE_ID, CIDR_PRODUCTION_PROFILE_ID, FIELDREF_PROFILE_ID, FIELDREF_PRODUCTION_PROFILE_ID
 from .boolean import canonical
 from .flat import check, graph, _trace
 from .projector import project, UnsupportedFlatProjection
 from .contract import validate_wrapper
 from .json_input import Number
-from .source_input import as_source_case, comparison_identity, load_frozen_v3, load_frozen_v4, load_frozen_v5, validate_public_role
+from .source_input import as_source_case, comparison_identity, load_frozen_v3, load_frozen_v4, load_frozen_v5, load_frozen_v6, validate_public_role
 
 CIDR_CLI_INPUTS = {
     'cidr_source_delta':('cidr_delta_bytes','cidr_delta_sha256'),
@@ -19,6 +19,17 @@ CIDR_CLI_INPUTS = {
     'cidr_source_review':('cidr_review_bytes','cidr_review_sha256'),
     'cidr_generation_authorization':('cidr_authorization_bytes','cidr_authorization_sha256'),
     'prior_source_authorization':('prior_authorization_bytes','prior_authorization_sha256'),
+}
+
+FIELDREF_CLI_INPUTS = {
+    'fieldref_source_delta':('fieldref_delta_bytes','fieldref_delta_sha256'),
+    'fieldref_source_accounting':('fieldref_accounting_bytes','fieldref_accounting_sha256'),
+    'fieldref_source_complete':('fieldref_complete_bytes','fieldref_complete_sha256'),
+    'fieldref_source_proof':('fieldref_proof_bytes','fieldref_proof_sha256'),
+    'fieldref_author_freeze':('fieldref_freeze_bytes','fieldref_freeze_sha256'),
+    'fieldref_source_review':('fieldref_review_bytes','fieldref_review_sha256'),
+    'fieldref_generation_authorization':('fieldref_authorization_bytes','fieldref_authorization_sha256'),
+    'fieldref_prior_reuse_authorization':('fieldref_reuse_bytes','fieldref_reuse_sha256'),
 }
 
 DIMENSIONS = ('source_identity', 'source_provenance', 'original_input_consumption',
@@ -295,7 +306,7 @@ def compare_cell(expected, row, capture_verified=False, *, require_production=Tr
     result = {'dimensions': d, 'reasons': sorted(set(reasons))}
     if 'root_check' in locals():
         result['witness_refs'] = [{'owner':'root', **root_check}] + [{'owner':name, **check_result} for name, check_result in sorted(checks.items())]
-    if source_case.profile_id in ('explicit_regex_v4', CIDR_PROFILE_ID, CIDR_PRODUCTION_PROFILE_ID, FIELDREF_PROFILE_ID):
+    if source_case.profile_id in ('explicit_regex_v4', CIDR_PROFILE_ID, CIDR_PRODUCTION_PROFILE_ID, FIELDREF_PROFILE_ID, FIELDREF_PRODUCTION_PROFILE_ID):
         result['public_role_certificate'] = source_case.lowering_certificate
     if 'actual' in locals() and 'recursion_depth_unproven' not in reasons: result['actual_facts'] = actual
     if 'owner_metrics' in locals(): result['owner_metrics'] = owner_metrics
@@ -469,12 +480,15 @@ def main():
         parser.add_argument('--' + name, required=True)
     for name in ('comparison-policy', 'source-complete', 'base-expectations', 'base-population',
                  'source-delta', 'source-accounting', 'additive-source-complete', 'additive-source-proof',
-                 *(key.replace('_','-') for key in CIDR_CLI_INPUTS)):
+                 *(key.replace('_','-') for key in (*CIDR_CLI_INPUTS,*FIELDREF_CLI_INPUTS))):
         parser.add_argument('--' + name)
     args = parser.parse_args()
     source_options = (args.comparison_policy, args.source_complete, args.base_expectations, args.base_population)
     additive_options = (args.source_delta, args.source_accounting, args.additive_source_complete, args.additive_source_proof)
     cidr_options = tuple(getattr(args,key) for key in CIDR_CLI_INPUTS)
+    fieldref_options = tuple(getattr(args,key) for key in FIELDREF_CLI_INPUTS)
+    if any(fieldref_options) and (not all(fieldref_options) or not all(cidr_options)):
+        parser.error('v6 requires the complete fieldref and prior source bundles')
     if any(cidr_options) and (not all(cidr_options) or not all(additive_options) or not all(source_options)):
         parser.error('v5 requires the complete CIDR, v4 and v3 source bundles')
     if any(additive_options) and (not all(additive_options) or not all(source_options)):
@@ -485,14 +499,17 @@ def main():
     repo = _safe_path(args.repo).resolve(strict=True)
     capture_dir = _safe_path(args.capture).parent
     input_paths = [args.policy, args.expectations, args.population, args.provenance_proof, args.native_results, args.capture, capture_dir / 'stdout.bin', capture_dir / 'stderr.bin']
-    input_paths.extend(path for path in (*source_options, *additive_options, *cidr_options) if path is not None)
+    input_paths.extend(path for path in (*source_options, *additive_options, *cidr_options, *fieldref_options) if path is not None)
     distinct_inputs([path for path in input_paths if Path(path).exists()])
     policy_bytes = _read_regular(Path(args.policy)); policy = loads(policy_bytes)
     comparison = None
     if args.comparison_policy:
         config, comparison = comparison_identity(_read_regular(Path(args.comparison_policy)), policy_bytes)
         pins = config['source_pins']
-        cidr = config['schema'] == 'sigma-fixed-additive-v5-comparison-v1'
+        fieldref = config['schema'] == 'sigma-fixed-additive-v6-comparison-v1'
+        if fieldref != all(fieldref_options):
+            parser.error('comparison profile/fieldref source options mismatch')
+        cidr = fieldref or config['schema'] == 'sigma-fixed-additive-v5-comparison-v1'
         additive = cidr or config['schema'] == 'sigma-fixed-additive-v4-comparison-v1'
         if cidr != all(cidr_options):
             parser.error('comparison profile/CIDR source options mismatch')
@@ -519,7 +536,13 @@ def main():
             if cidr:
                 cidr_pins = config['cidr_source_pins']
                 cidr_source = {name:_pinned(getattr(args,key),cidr_pins[pin]) for key,(name,pin) in CIDR_CLI_INPUTS.items()}
-                population, expected, source_identity = load_frozen_v5(**additive_source,**cidr_source,cidr_pins=cidr_pins)
+                baseline_source = dict(**additive_source,**cidr_source,cidr_pins=cidr_pins)
+                if fieldref:
+                    fieldref_pins = config['fieldref_source_pins']
+                    fieldref_source = {name:_pinned(getattr(args,key),fieldref_pins[pin]) for key,(name,pin) in FIELDREF_CLI_INPUTS.items()}
+                    population, expected, source_identity = load_frozen_v6(**baseline_source,**fieldref_source,fieldref_pins=fieldref_pins)
+                else:
+                    population, expected, source_identity = load_frozen_v5(**baseline_source)
             else:
                 population, expected, source_identity = load_frozen_v4(**additive_source)
         else:
@@ -559,7 +582,7 @@ def main():
     if malformed: issues.append('malformed_native_lines')
     try: check_matrix(manifest, native, args.expected_head)
     except (ValueError, KeyError, TypeError): issues.append('native_matrix_invalid')
-    expected_count = 3020 if all(cidr_options) else 3004 if all(additive_options) else 2923
+    expected_count = 3020 + source_identity['counts']['emitted-source-v6'] if all(fieldref_options) else 3020 if all(cidr_options) else 3004 if all(additive_options) else 2923
     if len(population) != 3110 or len(expected) != expected_count: raise ValueError('fixed population count mismatch')
     source_map = {x['case_id']:x['input_sha256'] for x in manifest['cases']}
     population_map = {x['case_id']:x['input_sha256'] for x in population}

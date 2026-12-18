@@ -68,8 +68,10 @@ _REQUIRED = {'Field', 'Operator', 'Value', 'ValueReference', 'Negated',
 _OPTIONAL = {'number_text', 'bool_value', 'null_test', 'wildcard_value',
              'binary_value', 'expansion'}
 
-# Finite, source-audited exact text domain. This profile has no production reader.
+# Finite profiles stay unadmitted; production roles have separate readers/context.
 FIELDREF_PROFILE_ID = 'fieldref_finite_v6'
+FIELDREF_PRODUCTION_PROFILE_ID = 'fieldref_v6'
+FIELDREF_PROFILES = (FIELDREF_PROFILE_ID, FIELDREF_PRODUCTION_PROFILE_ID)
 CIDR_PROFILE_ID = 'cidr_finite_v5'
 CIDR_PRODUCTION_PROFILE_ID = 'cidr_v5'
 CIDR_TEXTS = frozenset(('127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12',
@@ -155,7 +157,7 @@ def decode_condition(row, profile='v2', *, context='flat'):
     from .json_input import Number
     if context not in ('flat', 'expression'):
         raise ValueError('unknown predicate ownership context')
-    if profile not in ('v2', 'numeric_keyword_text_v3', 'explicit_regex_v4', CIDR_PROFILE_ID, CIDR_PRODUCTION_PROFILE_ID, FIELDREF_PROFILE_ID):
+    if profile not in ('v2', 'numeric_keyword_text_v3', 'explicit_regex_v4', CIDR_PROFILE_ID, CIDR_PRODUCTION_PROFILE_ID, *FIELDREF_PROFILES):
         raise ValueError('unknown public predicate profile')
     if not isinstance(row, dict) or not _REQUIRED <= row.keys() or row.keys() - (_REQUIRED | _OPTIONAL):
         raise ValueError('unknown or missing Condition field')
@@ -168,7 +170,7 @@ def decode_condition(row, profile='v2', *, context='flat'):
     stage = row['PipeStage']
     if not ((type(stage) is int and stage == 0) or (isinstance(stage, Number) and stage.lexeme == '0')):
         raise ValueError('invalid pipeline stage')
-    if profile == FIELDREF_PROFILE_ID and row['ValueReference']:
+    if profile in FIELDREF_PROFILES and row['ValueReference']:
         left, right = field_identifier(row['Field']), field_identifier(row['ValueReference'])
         if (row['Operator'] != '=' or row['Value'] != right or
             row['Alternatives'] not in (None, []) or _OPTIONAL & row.keys() or
@@ -179,7 +181,7 @@ def decode_condition(row, profile='v2', *, context='flat'):
         return (('field_equal_field', left, right),)
     # Typed channels own their rows even when malformed. Never rescue one as
     # a residual regex. Ordinary wildcard decoding keeps its existing rules.
-    residual_regex = (profile in ('explicit_regex_v4', FIELDREF_PROFILE_ID) and row['Operator'] == 'matches'
+    residual_regex = (profile in ('explicit_regex_v4', *FIELDREF_PROFILES) and row['Operator'] == 'matches'
                       and bool(row['Field']) and not (_OPTIONAL & row.keys()))
     if (row['ValueReference'] or row['DatePart'] or row['SourceField'] or
         ((row['CaseSensitive'] or row['Multiline']) and not residual_regex) or row['RequiresExpansion'] or row['IsComputed'] or
@@ -194,7 +196,7 @@ def decode_condition(row, profile='v2', *, context='flat'):
         raise ValueError('first alternative differs from Value')
     field = row['Field'] or None
     op, value = row['Operator'], row['Value']
-    if profile in (CIDR_PROFILE_ID, CIDR_PRODUCTION_PROFILE_ID, FIELDREF_PROFILE_ID) and op == 'cidrmatch':
+    if profile in (CIDR_PROFILE_ID, CIDR_PRODUCTION_PROFILE_ID, *FIELDREF_PROFILES) and op == 'cidrmatch':
         if (field is None or _OPTIONAL & row.keys() or row['DotAll'] or
             any(text not in CIDR_TEXTS for text in (alternatives or [value]))):
             raise ValueError('invalid finite CIDR operand')

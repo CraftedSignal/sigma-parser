@@ -2,7 +2,7 @@
 
 import re
 from . import contract as c
-from .atoms import decode_condition, UnsupportedFlatAlternatives, UnsupportedRegexAlternatives, FIELDREF_PROFILE_ID
+from .atoms import decode_condition, UnsupportedFlatAlternatives, UnsupportedRegexAlternatives, FIELDREF_PROFILES
 from .json_input import Number
 
 
@@ -49,7 +49,7 @@ def _rows(value, path, profile='v2'):
             raise ValueError('invalid flat connector')
     if unsupported:
         result = UnsupportedFlatProjection(unsupported, len(value), reason)
-        if profile == FIELDREF_PROFILE_ID:
+        if profile in FIELDREF_PROFILES:
             # Contradiction-only claims, never a partial flat graph or proof.
             result['validated_claims'] = [{'atoms':row['atoms'], 'negated':row['negated'],
                                            'path':row['path']} for row in rows]
@@ -161,7 +161,7 @@ def _ledger(value, path='', disposition='structural', profile='v2'):
             category = ('metadata' if key in metadata else 'diagnostic' if key in diagnostic else
                         'structural_default' if key in defaults else 'typed_compatibility' if key in compatibility else
                         'semantic' if key in semantic else disposition)
-            if key == 'ValueReference' and profile == FIELDREF_PROFILE_ID and child:
+            if key == 'ValueReference' and profile in FIELDREF_PROFILES and child:
                 category = 'semantic'
             escaped = key.replace('~', '~0').replace('/', '~1')
             yield from _ledger(child, path + '/' + escaped, category, profile)
