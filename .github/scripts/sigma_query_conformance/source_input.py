@@ -5,7 +5,7 @@ from pathlib import Path
 from .capture import _read_regular, digest
 from .contract import keys
 from .json_input import loads, Number
-from .atoms import CIDR_PROFILE_ID, CIDR_PRODUCTION_PROFILE_ID, CIDR_TEXTS
+from .atoms import CIDR_PROFILE_ID, CIDR_PRODUCTION_PROFILE_ID, CIDR_TEXTS, FIELDREF_PROFILE_ID, field_identifier
 
 PROFILE = {'id': 'numeric_keyword_text', 'version': Number('3')}
 APIS = ['ExtractConditions', 'AnalyzeQuery']
@@ -276,6 +276,32 @@ def cidr_public_role(record, *, publication_sha256, record_line_sha256):
                         lower_atom=_cidr_atom_role)
 
 
+def _fieldref_atom_role(node):
+    if node.get('kind') == 'explicit_regex':
+        return _regex_atom_role(node)
+    if node.get('kind') == 'cidr':
+        return _cidr_atom_role(node)
+    _closed(node, frozenset('kind field_identity reference_field_identity value_policy runtime_match_scope occurrence_ids'.split()))
+    occurrences = node['occurrence_ids']
+    if (node['kind'] != 'field_equal_field' or
+        node['value_policy'] != 'opaque-exact-decoded-field-identity' or
+        node['runtime_match_scope'] != 'not-established-by-source-type' or
+        type(occurrences) is not list or not occurrences or
+        any(type(x) is not str or not x for x in occurrences)):
+        raise ValueError('invalid finite field reference source contract')
+    return {'kind':'field_equal_field', 'field_identity':field_identifier(node['field_identity']),
+            'reference_field_identity':field_identifier(node['reference_field_identity']),
+            'occurrence_ids':list(occurrences)}
+
+
+def fieldref_public_role(record, *, publication_sha256, record_line_sha256):
+    """Finite fixture role only; it has no production publication or reader."""
+    return _public_role(record, publication_sha256=publication_sha256, record_line_sha256=record_line_sha256,
+                        profile_id=FIELDREF_PROFILE_ID,
+                        certificate_schema='sigma-fieldref-finite-public-role-certificate-v1',
+                        lower_atom=_fieldref_atom_role)
+
+
 def _production_cidr_public_role(record, *, publication_sha256, record_line_sha256):
     return _public_role(record, publication_sha256=publication_sha256, record_line_sha256=record_line_sha256,
                         profile_id=CIDR_PRODUCTION_PROFILE_ID, certificate_schema='sigma-cidr-public-role-certificate-v1',
@@ -296,24 +322,25 @@ def _require_role_context(context, require_production, *, production_mode='verif
 def validate_public_role(case, *, require_production=True):
     """Reject mutable/forged transformed views before using the profile capability."""
     if case.profile_id in ('v2', 'numeric_keyword_text_v3'): return
-    if case.profile_id not in (REGEX_PROFILE_ID, CIDR_PROFILE_ID, CIDR_PRODUCTION_PROFILE_ID):
+    if case.profile_id not in (REGEX_PROFILE_ID, CIDR_PROFILE_ID, CIDR_PRODUCTION_PROFILE_ID, FIELDREF_PROFILE_ID):
         raise ValueError('unknown source role profile')
+    finite_fieldref = case.profile_id == FIELDREF_PROFILE_ID
     finite_cidr = case.profile_id == CIDR_PROFILE_ID
     production_cidr = case.profile_id == CIDR_PRODUCTION_PROFILE_ID
     if type(require_production) is not bool: raise ValueError('invalid production requirement')
-    role = 'CIDR' if finite_cidr or production_cidr else 'regex'
+    role = 'fieldref' if finite_fieldref else 'CIDR' if finite_cidr or production_cidr else 'regex'
     cert = case.lowering_certificate
     if type(cert) is not dict: raise ValueError(f'missing {role} role certificate')
     context = _require_role_context(case.public_role_context, True if production_cidr else require_production,
-        production_mode='verified-additive-source-v5' if production_cidr else None if finite_cidr else 'verified-additive-source-v4')
-    if production_cidr:
+        production_mode='verified-additive-source-v5' if production_cidr else None if finite_cidr or finite_fieldref else 'verified-additive-source-v4')
+    if production_cidr or finite_fieldref:
         _hash(context.source_record_canonical_sha256)
         if digest(_canonical_json(case.base_record).encode('utf-8')) != context.source_record_canonical_sha256:
-            raise ValueError('CIDR independent canonical source identity mismatch')
+            raise ValueError('independent canonical source identity mismatch')
     if (cert.get('publication_sha256') != context.publication_sha256 or
         cert.get('source_record_line_sha256') != context.source_record_line_sha256):
         raise ValueError(f'{role} certificate independent source identity mismatch')
-    transform = _production_cidr_public_role if production_cidr else cidr_public_role if finite_cidr else regex_public_role
+    transform = fieldref_public_role if finite_fieldref else _production_cidr_public_role if production_cidr else cidr_public_role if finite_cidr else regex_public_role
     view, expected = transform(case.base_record,
         publication_sha256=context.publication_sha256, record_line_sha256=context.source_record_line_sha256)
     if cert != expected or case.public_role_view != view:

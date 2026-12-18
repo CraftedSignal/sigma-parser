@@ -2,9 +2,9 @@
 
 import json
 import re
-from .atoms import normalize_tokens, CIDR_PROFILE_ID, CIDR_PRODUCTION_PROFILE_ID
+from .atoms import normalize_tokens, CIDR_PROFILE_ID, CIDR_PRODUCTION_PROFILE_ID, FIELDREF_PROFILE_ID
 from .boolean import canonical
-from .flat import check, graph
+from .flat import check, graph, _trace
 from .projector import project, UnsupportedFlatProjection
 from .contract import validate_wrapper
 from .json_input import Number
@@ -39,6 +39,8 @@ def _source_graph(node):
         atom = (kind, field, tokens, node['case_policy'])
     elif kind == 'regex_match':
         atom = (kind, field, node['pattern'], tuple(node['modifier_flags']))
+    elif kind == 'field_equal_field':
+        atom = (kind, field, node['reference_field_identity'])
     elif kind == 'cidr_match':
         atom = (kind, field, node['cidr_text'])
     elif kind == 'number_equal':
@@ -223,6 +225,15 @@ def _measure_owner(root):
 
 def _check_flat_owner(expression, rows, risk):
     if isinstance(rows, UnsupportedFlatProjection):
+        claims = rows.get('validated_claims', ())
+        if claims:
+            # A complete expression can refute a known signed claim even when
+            # the full flat owner is unsupported. This never proves that owner.
+            allowed = {(item['negated'], atom) for item in _trace(expression, False) for atom in item['atoms']}
+            wrong = [claim['path'] for claim in claims if any((claim['negated'], atom) not in allowed for atom in claim['atoms'])]
+            if wrong:
+                return {'verdict':'failed', 'reason':'contradictory_validated_flat_claim',
+                        'pointers':wrong, 'risk_possible':None}
         return {'verdict':'unproven', 'reason':rows['reason'],
                 'pointers':list(rows['paths']), 'risk_possible':None}
     return check(expression, rows, risk)
@@ -284,7 +295,7 @@ def compare_cell(expected, row, capture_verified=False, *, require_production=Tr
     result = {'dimensions': d, 'reasons': sorted(set(reasons))}
     if 'root_check' in locals():
         result['witness_refs'] = [{'owner':'root', **root_check}] + [{'owner':name, **check_result} for name, check_result in sorted(checks.items())]
-    if source_case.profile_id in ('explicit_regex_v4', CIDR_PROFILE_ID, CIDR_PRODUCTION_PROFILE_ID):
+    if source_case.profile_id in ('explicit_regex_v4', CIDR_PROFILE_ID, CIDR_PRODUCTION_PROFILE_ID, FIELDREF_PROFILE_ID):
         result['public_role_certificate'] = source_case.lowering_certificate
     if 'actual' in locals() and 'recursion_depth_unproven' not in reasons: result['actual_facts'] = actual
     if 'owner_metrics' in locals(): result['owner_metrics'] = owner_metrics
