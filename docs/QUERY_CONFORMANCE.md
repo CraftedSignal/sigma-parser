@@ -8,6 +8,47 @@ hashes of changed comparator modules; it does not change the acquisition,
 source authority, source pins or semantic profile. A comparator revision never
 relabels the revision of an existing native acquisition.
 
+The `cidr_finite_v5` consumer development path remains finite-only. Its fixtures use
+eight exact source-audited CIDR strings; `cidrmatch` retains field and decoded
+text in a distinct `cidr_match` role without network evaluation. Source role
+certificates reuse the owner traversal and independent publication/line context,
+but validation rejects this profile by default. Finite callers must explicitly
+set `require_production=False` with a `finite-unadmitted` context. This cannot
+establish source publication authority or native capture provenance.
+
+CIDR expression Alternatives are OR with row negation outside the group.
+Grouped flat CIDR rows use `grouped_cidr_flat_unsupported` only after complete
+payload and connector validation. The whole owner is opaque; later malformed
+rows or owners still fail. Authoritative predicates, source/selection/selector
+identity and metadata checks remain independent. Flat and dependent warning
+facets remain unproven under the existing flat policy. Scalar controls exercise
+that unchanged policy only for their finite owners. No production CIDR coverage,
+broader CIDR grammar, normalization or backend execution is claimed.
+
+The separate `source-profile-v5.json` composes authenticated v4 with sixteen
+reviewed CIDR source cases: 2923 reused v3, 81 reused v4, 16 new, and 90 excluded
+streams. Its `cidr_v5` production profile requires a `verified-additive-source-v5`
+context; finite contexts cannot authorize it. The reader validates all complete
+publication, proof, author-freeze, independent-review and generation-authorization
+bytes, both prior reuse lineages, exact raw-line identities and full accounting.
+It preserves old SourceCases and regex certificates. Production contexts also
+retain independent canonical record identity before role reconstruction.
+
+In addition to the v3/v4 input bundles below, v5 requires all eight options:
+`--cidr-source-delta`, `--cidr-source-accounting`, `--cidr-source-complete`,
+`--cidr-source-proof`, `--cidr-author-freeze`, `--cidr-source-review`,
+`--cidr-generation-authorization`, and `--prior-source-authorization`.
+The comparison policy pins every artifact; paths from source rows are provenance
+labels and are never opened. Partial/mixed configurations fail. The policy separately pins the relative
+`source_authorization_checkout` and absolute row `source_checkout_path` metadata.
+Authorization and row labels must each exactly match their independent pin,
+without path resolution, normalization or basename comparison. No acquisition
+or event/IP/backend execution is implied. Grouped-flat policy remains unchanged.
+Mandatory CI controls exercise this production reader and the real CLI with
+self-contained synthetic authority/accounting bytes. They require no workspace
+publications and do not validate the actual external corpus; that separate
+retained-artifact comparison requires independently bound acquisition evidence.
+
 The opt-in `source-profile-v4.json` composes the unchanged 2923 v3 cases with one
 reviewed, hash-pinned source-v4 delta of 81 cases. Its accounting retains all 3110
 streams and both APIs, including 106 unselected streams. It authenticates the

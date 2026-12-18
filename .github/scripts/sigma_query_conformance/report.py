@@ -2,13 +2,24 @@
 
 import json
 import re
-from .atoms import normalize_tokens
+from .atoms import normalize_tokens, CIDR_PROFILE_ID, CIDR_PRODUCTION_PROFILE_ID
 from .boolean import canonical
 from .flat import check, graph
 from .projector import project, UnsupportedFlatProjection
 from .contract import validate_wrapper
 from .json_input import Number
-from .source_input import as_source_case, comparison_identity, load_frozen_v3, load_frozen_v4, validate_public_role
+from .source_input import as_source_case, comparison_identity, load_frozen_v3, load_frozen_v4, load_frozen_v5, validate_public_role
+
+CIDR_CLI_INPUTS = {
+    'cidr_source_delta':('cidr_delta_bytes','cidr_delta_sha256'),
+    'cidr_source_accounting':('cidr_accounting_bytes','cidr_accounting_sha256'),
+    'cidr_source_complete':('cidr_complete_bytes','cidr_complete_sha256'),
+    'cidr_source_proof':('cidr_proof_bytes','cidr_proof_sha256'),
+    'cidr_author_freeze':('cidr_freeze_bytes','cidr_freeze_sha256'),
+    'cidr_source_review':('cidr_review_bytes','cidr_review_sha256'),
+    'cidr_generation_authorization':('cidr_authorization_bytes','cidr_authorization_sha256'),
+    'prior_source_authorization':('prior_authorization_bytes','prior_authorization_sha256'),
+}
 
 DIMENSIONS = ('source_identity', 'source_provenance', 'original_input_consumption',
               'native_capture_and_status', 'typed_root_predicate', 'authored_selector_bindings',
@@ -28,6 +39,8 @@ def _source_graph(node):
         atom = (kind, field, tokens, node['case_policy'])
     elif kind == 'regex_match':
         atom = (kind, field, node['pattern'], tuple(node['modifier_flags']))
+    elif kind == 'cidr_match':
+        atom = (kind, field, node['cidr_text'])
     elif kind == 'number_equal':
         atom = (kind, field, node['number_text'])
     elif kind == 'boolean_equal':
@@ -215,7 +228,7 @@ def _check_flat_owner(expression, rows, risk):
     return check(expression, rows, risk)
 
 
-def compare_cell(expected, row, capture_verified=False):
+def compare_cell(expected, row, capture_verified=False, *, require_production=True):
     source_case = as_source_case(expected)
     expected = source_case.base_record
     d = {name: 'unproven' for name in DIMENSIONS}; reasons = []
@@ -233,7 +246,7 @@ def compare_cell(expected, row, capture_verified=False):
     if not identity:
         return {'dimensions':d, 'reasons':['identity_mismatch']}
     try:
-        validate_public_role(source_case)
+        validate_public_role(source_case, require_production=require_production)
         actual = project(row['raw_result'], api, profile=source_case.profile_id)
         owner_metrics = {'root':_measure_owner(actual['expression'])}
         if api == 'AnalyzeQuery':
@@ -271,7 +284,7 @@ def compare_cell(expected, row, capture_verified=False):
     result = {'dimensions': d, 'reasons': sorted(set(reasons))}
     if 'root_check' in locals():
         result['witness_refs'] = [{'owner':'root', **root_check}] + [{'owner':name, **check_result} for name, check_result in sorted(checks.items())]
-    if source_case.profile_id == 'explicit_regex_v4':
+    if source_case.profile_id in ('explicit_regex_v4', CIDR_PROFILE_ID, CIDR_PRODUCTION_PROFILE_ID):
         result['public_role_certificate'] = source_case.lowering_certificate
     if 'actual' in locals() and 'recursion_depth_unproven' not in reasons: result['actual_facts'] = actual
     if 'owner_metrics' in locals(): result['owner_metrics'] = owner_metrics
@@ -444,11 +457,15 @@ def main():
                  'capture-sha256', 'expected-head', 'expected-tree', 'expected-common', 'output-dir'):
         parser.add_argument('--' + name, required=True)
     for name in ('comparison-policy', 'source-complete', 'base-expectations', 'base-population',
-                 'source-delta', 'source-accounting', 'additive-source-complete', 'additive-source-proof'):
+                 'source-delta', 'source-accounting', 'additive-source-complete', 'additive-source-proof',
+                 *(key.replace('_','-') for key in CIDR_CLI_INPUTS)):
         parser.add_argument('--' + name)
     args = parser.parse_args()
     source_options = (args.comparison_policy, args.source_complete, args.base_expectations, args.base_population)
     additive_options = (args.source_delta, args.source_accounting, args.additive_source_complete, args.additive_source_proof)
+    cidr_options = tuple(getattr(args,key) for key in CIDR_CLI_INPUTS)
+    if any(cidr_options) and (not all(cidr_options) or not all(additive_options) or not all(source_options)):
+        parser.error('v5 requires the complete CIDR, v4 and v3 source bundles')
     if any(additive_options) and (not all(additive_options) or not all(source_options)):
         parser.error('additive v4 requires all v3 and additive source options')
     if any(source_options) and not all(source_options):
@@ -457,14 +474,17 @@ def main():
     repo = _safe_path(args.repo).resolve(strict=True)
     capture_dir = _safe_path(args.capture).parent
     input_paths = [args.policy, args.expectations, args.population, args.provenance_proof, args.native_results, args.capture, capture_dir / 'stdout.bin', capture_dir / 'stderr.bin']
-    input_paths.extend(path for path in (*source_options, *additive_options) if path is not None)
+    input_paths.extend(path for path in (*source_options, *additive_options, *cidr_options) if path is not None)
     distinct_inputs([path for path in input_paths if Path(path).exists()])
     policy_bytes = _read_regular(Path(args.policy)); policy = loads(policy_bytes)
     comparison = None
     if args.comparison_policy:
         config, comparison = comparison_identity(_read_regular(Path(args.comparison_policy)), policy_bytes)
         pins = config['source_pins']
-        additive = config['schema'] == 'sigma-fixed-additive-v4-comparison-v1'
+        cidr = config['schema'] == 'sigma-fixed-additive-v5-comparison-v1'
+        additive = cidr or config['schema'] == 'sigma-fixed-additive-v4-comparison-v1'
+        if cidr != all(cidr_options):
+            parser.error('comparison profile/CIDR source options mismatch')
         if additive != all(additive_options):
             parser.error('comparison profile/additive source options mismatch')
         # Keep the actual acquisition policy's original source inputs bound.
@@ -480,11 +500,17 @@ def main():
             base_population_bytes=_pinned(args.base_population, pins['base_population_sha256']), pins=pins)
         if additive:
             extra = config['additive_source_pins']
-            population, expected, source_identity = load_frozen_v4(**legacy_source, additive_pins=extra,
+            additive_source = dict(**legacy_source, additive_pins=extra,
                 delta_bytes=_pinned(args.source_delta, extra['delta_sha256']),
                 accounting_bytes=_pinned(args.source_accounting, extra['accounting_sha256']),
                 additive_complete_bytes=_pinned(args.additive_source_complete, extra['complete_sha256']),
                 source_proof_bytes=_pinned(args.additive_source_proof, extra['source_proof_sha256']))
+            if cidr:
+                cidr_pins = config['cidr_source_pins']
+                cidr_source = {name:_pinned(getattr(args,key),cidr_pins[pin]) for key,(name,pin) in CIDR_CLI_INPUTS.items()}
+                population, expected, source_identity = load_frozen_v5(**additive_source,**cidr_source,cidr_pins=cidr_pins)
+            else:
+                population, expected, source_identity = load_frozen_v4(**additive_source)
         else:
             population, expected, source_identity = load_frozen_v3(**legacy_source)
         source_identity['source_authority'] = config['source_authority']
@@ -522,7 +548,7 @@ def main():
     if malformed: issues.append('malformed_native_lines')
     try: check_matrix(manifest, native, args.expected_head)
     except (ValueError, KeyError, TypeError): issues.append('native_matrix_invalid')
-    expected_count = 3004 if all(additive_options) else 2923
+    expected_count = 3020 if all(cidr_options) else 3004 if all(additive_options) else 2923
     if len(population) != 3110 or len(expected) != expected_count: raise ValueError('fixed population count mismatch')
     source_map = {x['case_id']:x['input_sha256'] for x in manifest['cases']}
     population_map = {x['case_id']:x['input_sha256'] for x in population}
