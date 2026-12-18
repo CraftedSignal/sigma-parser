@@ -2,7 +2,7 @@
 
 import re
 from . import contract as c
-from .atoms import decode_condition, UnsupportedFlatAlternatives, UnsupportedRegexAlternatives
+from .atoms import decode_condition, UnsupportedFlatAlternatives, UnsupportedRegexAlternatives, FIELDREF_PROFILES
 from .json_input import Number
 
 
@@ -48,7 +48,12 @@ def _rows(value, path, profile='v2'):
         if value_row['LogicalOp'] not in (('',) if i == 0 else ('AND', 'OR')):
             raise ValueError('invalid flat connector')
     if unsupported:
-        return UnsupportedFlatProjection(unsupported, len(value), reason)
+        result = UnsupportedFlatProjection(unsupported, len(value), reason)
+        if profile in FIELDREF_PROFILES:
+            # Contradiction-only claims, never a partial flat graph or proof.
+            result['validated_claims'] = [{'atoms':row['atoms'], 'negated':row['negated'],
+                                           'path':row['path']} for row in rows]
+        return result
     return rows
 
 
@@ -144,7 +149,7 @@ def _metadata(raw, semantic):
     return result
 
 
-def _ledger(value, path='', disposition='structural'):
+def _ledger(value, path='', disposition='structural', profile='v2'):
     yield path or '/', disposition
     metadata = {'LogSource','logsource','Level','level','Status','status','Title','title','ID','Name','Tags','tags','Category','Product','Service'}
     diagnostic = {'Errors','errors','Warnings','warnings'}
@@ -156,11 +161,13 @@ def _ledger(value, path='', disposition='structural'):
             category = ('metadata' if key in metadata else 'diagnostic' if key in diagnostic else
                         'structural_default' if key in defaults else 'typed_compatibility' if key in compatibility else
                         'semantic' if key in semantic else disposition)
+            if key == 'ValueReference' and profile in FIELDREF_PROFILES and child:
+                category = 'semantic'
             escaped = key.replace('~', '~0').replace('/', '~1')
-            yield from _ledger(child, path + '/' + escaped, category)
+            yield from _ledger(child, path + '/' + escaped, category, profile)
     elif isinstance(value, list):
         for i, child in enumerate(value):
-            yield from _ledger(child, path + '/' + str(i), disposition)
+            yield from _ledger(child, path + '/' + str(i), disposition, profile)
 
 
 def project(raw, api, contract=None, profile='v2'):
@@ -213,5 +220,5 @@ def project(raw, api, contract=None, profile='v2'):
             raise ValueError('missing authored condition expression')
         selector = _selector(raw['condition_expression'], '/condition_expression')
         result.update(detections=named, selector=selector, bound_names=sorted(_bindings(selector, named)))
-    result['dispositions'] = dict(_ledger(raw))
+    result['dispositions'] = dict(_ledger(raw, profile=profile))
     return result
