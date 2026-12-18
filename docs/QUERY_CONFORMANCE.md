@@ -36,7 +36,12 @@ source occurrences and unknown runtime scope. A deterministic certificate binds
 the source publication and record hashes, case/input identity, source occurrence
 inventory and each transformed field to a separate minimal public `regex_match`
 view. Comparison emits this certificate for each new cell, and source identity
-records the aggregate certificate hash.
+records the aggregate certificate hash. The SourceCase separately carries immutable
+authenticated publication and source-line identities. Validation checks both
+against that independent context before certificate reconstruction; certificate
+values never supply their own expected identities. Finite callers must label
+their context `finite-unadmitted` and explicitly request nonproduction validation.
+Such contexts cannot enter the production comparison path.
 
 Public regex atoms preserve the exact decoded pattern and only the external
 IGNORECASE, MULTILINE and DOTALL flag channels. In this channel, CaseSensitive

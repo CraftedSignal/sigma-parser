@@ -19,12 +19,25 @@ COUNTS = {key: Number(str(value)) for key, value in {
 
 
 @dataclass(frozen=True)
+class SourceRoleContext:
+    """Independent artifact identities, never derived from a checked certificate.
+
+    The authenticated reader supplies production context. A finite caller must
+    label its context finite-unadmitted and explicitly opt out of admission.
+    """
+    publication_sha256: str
+    source_record_line_sha256: str
+    mode: str
+
+
+@dataclass(frozen=True)
 class SourceCase:
     """Base/reference facts and public predicates remain separate read-only views."""
     base_record: dict
     public_role_view: dict
     profile_id: str
     lowering_certificate: dict | None = None
+    public_role_context: SourceRoleContext | None = None
 
     def root_predicate(self):
         return self.public_role_view['resolved_predicate']
@@ -225,13 +238,27 @@ def regex_public_role(record, *, publication_sha256, record_line_sha256):
     return {'resolved_predicate':root, 'selection_inventory':selections}, certificate
 
 
-def validate_public_role(case):
+def _require_role_context(context, require_production):
+    if type(require_production) is not bool or not isinstance(context, SourceRoleContext):
+        raise ValueError('missing or invalid independent source role context')
+    if (context.mode not in ('verified-additive-source-v4', 'finite-unadmitted') or
+        (require_production and context.mode != 'verified-additive-source-v4')):
+        raise ValueError('source role context is not admitted for this validation')
+    _hash(context.publication_sha256); _hash(context.source_record_line_sha256)
+    return context
+
+
+def validate_public_role(case, *, require_production=True):
     """Reject mutable/forged transformed views before using the profile capability."""
     if case.profile_id != REGEX_PROFILE_ID: return
     cert = case.lowering_certificate
     if type(cert) is not dict: raise ValueError('missing regex role certificate')
+    context = _require_role_context(case.public_role_context, require_production)
+    if (cert.get('publication_sha256') != context.publication_sha256 or
+        cert.get('source_record_line_sha256') != context.source_record_line_sha256):
+        raise ValueError('regex certificate independent source identity mismatch')
     view, expected = regex_public_role(case.base_record,
-        publication_sha256=cert.get('publication_sha256'), record_line_sha256=cert.get('source_record_line_sha256'))
+        publication_sha256=context.publication_sha256, record_line_sha256=context.source_record_line_sha256)
     if cert != expected or case.public_role_view != view:
         raise ValueError('regex public role certificate mismatch')
 
@@ -294,9 +321,12 @@ def load_frozen_v4(*, delta_bytes, accounting_bytes, additive_complete_bytes,
         if any(type(cert[k]) is not str or not cert[k] for k in ('source_content_head','source_content_tree','original_git_blob')):
             raise ValueError('missing source-content identity')
         line_hashes[cid] = digest(line)
-        view, certificate = regex_public_role(record, publication_sha256=additive_pins['delta_sha256'], record_line_sha256=digest(line))
+        context = _require_role_context(
+            SourceRoleContext(additive_pins['delta_sha256'], line_hashes[cid], marker['mode']), True)
+        view, certificate = regex_public_role(record, publication_sha256=context.publication_sha256,
+                                               record_line_sha256=context.source_record_line_sha256)
         if not certificate['lowerings']: raise ValueError('delta record has no explicit regex')
-        added[cid] = SourceCase(record,view,REGEX_PROFILE_ID,certificate)
+        added[cid] = SourceCase(record,view,REGEX_PROFILE_ID,certificate,context)
     result_population = []; seen = set(); counts = {'reused-v3':0,'emitted-source-v4':0,'unproven-unselected':0}
     for entry, master in zip(accounting,population):
         cid = entry.get('case_id'); status = entry.get('status')
