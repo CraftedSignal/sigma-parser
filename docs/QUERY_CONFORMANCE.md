@@ -39,7 +39,10 @@ In addition to the v3/v4 input bundles below, v5 requires all eight options:
 `--cidr-source-proof`, `--cidr-author-freeze`, `--cidr-source-review`,
 `--cidr-generation-authorization`, and `--prior-source-authorization`.
 The comparison policy pins every artifact; paths from source rows are provenance
-labels and are never opened. Partial/mixed configurations fail. No acquisition
+labels and are never opened. Partial/mixed configurations fail. The policy separately pins the relative
+`source_authorization_checkout` and absolute row `source_checkout_path` metadata.
+Authorization and row labels must each exactly match their independent pin,
+without path resolution, normalization or basename comparison. No acquisition
 or event/IP/backend execution is implied. Grouped-flat policy remains unchanged.
 Mandatory CI controls exercise this production reader and the real CLI with
 self-contained synthetic authority/accounting bytes. They require no workspace

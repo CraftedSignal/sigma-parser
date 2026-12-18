@@ -20,6 +20,7 @@ from sigma_query_conformance import source_input as source
 from sigma_query_conformance.atoms import decode_condition
 
 PROFILE = 'cidr_v5'
+SOURCE_AUTHORIZATION_CHECKOUT = 'synthetic-checkout'
 SCRIPTS = Path(__file__).resolve().parents[1]
 COUNTS = {'reused-v3':2923, 'reused-source-v4':81, 'emitted-source-v5':16, 'unproven-unselected':90}
 
@@ -54,7 +55,7 @@ def fixture():
         'decision':'authorize_one_source_only_production_publication','approved_author_freeze_sha256':freeze_sha,
         'initial_bootstrap_sha256':'4'*64,'independent_review_sha256':digest(review_bytes),
         'independent_review_freeze_sha256':'8'*64,'root_intake_sha256':'9'*64,'expectations_sha256':'a'*64,
-        'root_wrapper_sha256':'b'*64,'source_checkout':'synthetic-checkout','source_head':'source-head',
+        'root_wrapper_sha256':'b'*64,'source_checkout':SOURCE_AUTHORIZATION_CHECKOUT,'source_head':'source-head',
         'source_tree':'source-tree','output':'population-1','allowed_production_attempts':1,
         'native_calls_authorized':0,'population_promise':None,'finite_lineage_note':'synthetic finite is unadmitted',
         'scope':'eight exact opaque CIDR strings; no native execution'}
@@ -122,7 +123,8 @@ def refresh(new):
 
 def newpins(new):
     return {**{key.removesuffix('_bytes')+'_sha256':digest(value) for key,value in new.items()},
-            'source_content_head':'content-head','source_content_tree':'content-tree','source_checkout_path':'/synthetic-checkout'}
+            'source_content_head':'content-head','source_content_tree':'content-tree','source_checkout_path':'/synthetic-checkout',
+            'source_authorization_checkout':SOURCE_AUTHORIZATION_CHECKOUT}
 
 
 def load(parts, new=None):

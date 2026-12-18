@@ -16,6 +16,7 @@
     "cidr_proof_sha256": "f16f1e3e9abb97ee2157b5b977c1356243043b271d05edff098d2e6ee20412e0",
     "cidr_review_sha256": "6ee9e640f4b4c453b61481fe89a14b260eda7c4845744162c3c8a6b870421a13",
     "prior_authorization_sha256": "d2e6ba5af6613344530d5044129b388934c9c143610fdbb179f85a10a0a25c29",
+    "source_authorization_checkout": ".worktrees/sigma-explicit-regex-consumer-20261218",
     "source_checkout_path": "/Users/niels/Source/craftedsignal/.worktrees/sigma-explicit-regex-consumer-20261218",
     "source_content_head": "7720327f21cdfe8540631c60ece341bf2078c22d",
     "source_content_tree": "82036907502e80905cdbf4f8861cddf8cbe895be"
@@ -30,7 +31,7 @@
     "json_input.py": "1167c6ef3ce5f601f03b1416075c20833baac41338d8c896a5d1cff79e80ac27",
     "projector.py": "4d73cd0c5cbd6377ba73130d89df420518993355e1c94b38c1339575297e9743",
     "report.py": "7c31f2b5de609b164de2d4d3877dc4c045434f6d0902845595a05df9f38a4367",
-    "source_input.py": "e4e1d86ef47a9598849c3afe9113a6ddea899fff6f785b3bd47ceae122e39fb5"
+    "source_input.py": "69425f9d4956fb0aff303def1919d865548e3a87a404ca394a98532810608d62"
   },
   "profile": {
     "id": "cidr_additive",

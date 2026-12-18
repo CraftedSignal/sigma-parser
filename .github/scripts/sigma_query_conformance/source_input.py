@@ -443,7 +443,7 @@ CIDR_ADDITIVE_PROFILE = {'id':'cidr_additive', 'version':Number('5')}
 CIDR_COUNTS = {k:Number(str(v)) for k,v in {'reused-v3':2923, 'reused-source-v4':81,
                                          'emitted-source-v5':16, 'unproven-unselected':90}.items()}
 CIDR_HASH_PINS = frozenset('cidr_delta_sha256 cidr_accounting_sha256 cidr_complete_sha256 cidr_proof_sha256 cidr_freeze_sha256 cidr_review_sha256 cidr_authorization_sha256 prior_authorization_sha256'.split())
-CIDR_IDENTITY_PINS = frozenset('source_content_head source_content_tree source_checkout_path'.split())
+CIDR_IDENTITY_PINS = frozenset('source_content_head source_content_tree source_checkout_path source_authorization_checkout'.split())
 
 
 def _cidr_pins(pins):
@@ -493,6 +493,7 @@ def _v5_authorities(artifacts, pins, legacy):
         'decision':'authorize_one_source_only_production_publication',
         'approved_author_freeze_sha256':pins['cidr_freeze_sha256'], 'initial_bootstrap_sha256':bootstrap,
         'independent_review_sha256':pins['cidr_review_sha256'], 'output':'population-1',
+        'source_checkout':pins['source_authorization_checkout'],
         'allowed_production_attempts':Number('1'), 'native_calls_authorized':Number('0'), 'population_promise':None})
     for key in ('source_checkout','source_head','source_tree'):
         if type(auth[key]) is not str or not auth[key]: raise ValueError('missing authorized source identity')
