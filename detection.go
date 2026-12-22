@@ -75,6 +75,10 @@ func resolveFieldMap(m orderedMap, budgets ...*parseBudget) (*Expression, []*Exp
 	var errs []string
 	for _, entry := range m {
 		b.step(1)
+		if entry.keyTag != "" && entry.keyTag != "!!str" || entry.keyTagConflict {
+			errs = append(errs, b.formatError("field name %q must be an unambiguous YAML string", entry.key))
+			continue
+		}
 		if entry.key == "" {
 			errs = append(errs, b.formatError("field name cannot be empty"))
 			continue
