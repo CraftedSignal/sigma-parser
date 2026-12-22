@@ -20,7 +20,7 @@
     "expand_transform_order_test.go": "22fe004f4386364e52563460f5f67be74933e17a18b34c9733244dddc80d49ae",
     "global_filter_v2_test.go": "add22b6ee23b6038f838a7d6febce859db2fdba22274fe25854390b75519cf5f",
     "global_filter_truth_oracle_test.go": "793769384f74c6419400b62f50eeb0ae2ef67133678daa30650abe5bb9d6d153",
-    "expression_incomplete_test.go": "f4ea288bb199a474d88efeee2672086f2ae4702d7c7794cb96651058b3e1527a",
+    "expression_incomplete_test.go": "4790e5ee1dc9e579baa60561961ac1c8692fa959d013f584ad63b74f258e3df1",
     "fuzz_failure_test.go": "d776c7c8017f0839402b0de9631d1bac01c124f2718c51c085ca44074d6e345f",
     "fuzz_test.go": "b94495c2c9734c74b729d2b2c1fef50f4eeefa957bd9c45380ddfee67194c07b",
     "docs/superpowers/specs/2026-12-12-modifier-result-types.md": "3088f672de6ed9928a565eac217d5acfd2b65bbe4ece7af0cf040cec0be7d40c",
@@ -212,7 +212,7 @@
     },
     {
       "id": "sigma.completeness",
-      "contract": "Consumers must inspect Errors and ExpressionIncomplete before treating a recovered predicate as authoritative, and flat projections can lose grouping. Winning detection and condition keys, condition strings, and string list items retain authored YAML text provenance; condition sequences require YAML sequence provenance.",
+      "contract": "Consumers must inspect Errors and ExpressionIncomplete before treating a recovered predicate as authoritative, and flat projections can lose grouping. Winning detection and condition keys, detection field keys, condition strings, and string list items retain authored YAML text provenance; condition sequences require YAML sequence provenance.",
       "declared_status": "partial",
       "doc_ref": "README.md:247-269; README.md:380-382; README.md:106-115",
       "evidence": [
@@ -224,7 +224,7 @@
         {
           "path": "expression_incomplete_test.go",
           "symbol": "TestExpressionIncompleteProvenance",
-          "what_it_asserts": "Malformed Boolean children, partial selector/list/quantifier cases and complete controls preserve incompleteness across extraction/context/semantic/file V1/V2 and JSON."
+          "what_it_asserts": "Malformed Boolean children, partial selector/list/quantifier cases, non-string detection field keys, and complete quoted-field controls preserve incompleteness across extraction/context/semantic/file V1/V2 and JSON."
         },
         {
           "path": "expression_incomplete_test.go",
