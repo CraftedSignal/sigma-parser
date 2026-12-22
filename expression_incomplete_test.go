@@ -23,6 +23,8 @@ func TestExpressionIncompleteProvenance(t *testing.T) {
 		want                       bool
 	}{
 		{"valid", "  sel: {Field: value}\n", "sel", false},
+		{"quoted boolean field name", "  sel: {'true': value}\n", "sel", false},
+		{"plain boolean field name", "  sel: {true: value}\n", "sel", true},
 		{"missing", "  sel: {Field: value}\n", "sel and missing", true},
 		{"missing quantifier", "  sel: {Field: value}\n", "all of absent*", true},
 		{"partial quantifier", "  sel: {Field: value}\n  sel_bad: {}\n", "all of sel*", true},
