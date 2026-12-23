@@ -349,7 +349,7 @@ func tracksKeyTagConflicts(scope yamlScope) bool {
 }
 
 func tracksEntryKeyTagConflicts(scope yamlScope, key string) bool {
-	return tracksKeyTagConflicts(scope) || scope == documentScope && key == "scope"
+	return tracksKeyTagConflicts(scope) || (scope == detectionScope && key != "condition" && key != "timeframe") || (scope == documentScope && key == "scope")
 }
 
 func retainSequenceTags(scope yamlScope, key string) bool {

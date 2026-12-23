@@ -19,6 +19,10 @@ func resolveDetectionItems(detection orderedMap, budgets ...*parseBudget) (map[s
 	var errors []string
 	for _, entry := range detection {
 		b.step(1)
+		if entry.keyTag != "!!str" || entry.keyTagConflict {
+			errors = append(errors, b.formatError("detection selector %q must be an unambiguous YAML string", entry.key))
+			continue
+		}
 		if entry.key == "condition" || entry.key == "timeframe" {
 			continue
 		}

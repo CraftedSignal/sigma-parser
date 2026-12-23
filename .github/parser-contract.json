@@ -39,14 +39,16 @@
     "correlation_text_provenance_test.go": "7c2b5ba5a4ff9c61d6726cc001335bd115843dfa37a5a7d27de3485ae2c9dba8",
     "sigma_rule.go": "e1a5200bb4a42708307944a7914f09186687df746091350e1ea7a74953a7dd2f",
     "timeframe_type_test.go": "75f32508dcb3ed98a9ee0275b1b210231f65970a8389af5af32c46f50c187f8f",
-    "yaml_order.go": "5fb49afcdb46c8cc016ef0a835d8d1f0639e69ebe958a2229b6fa2fda837f6b9",
+    "yaml_order.go": "1197dacf8bb11579667f8e52ea309a99c1d716dac44e5fd619b5ab0346dd540a",
     "condition_list_types_test.go": "a67cfeb2642d9f0885692c86354dadf27dab3b2cb9735383f180d21f886938e8",
     "compatibility_report_test.go": "7c50885f6727c216dbd1ddaf137fe8b2e62384ad811b3dae5a167fd938a26999",
     ".github/real-query-corpus.json": "aa7f982f8a28f33aa95e3ae21d1905aa2283138a569f3d01c46b6ec657ece337",
     "extractor.go": "8be1f9376f09a6e080d8de338c7b22fd9b967ca05c4c06d6fa304a5891f31039",
     "semantic.go": "3fa6046ddac98d703fc0b60ad519d991ea3b1ad3ce0937d63fcb29ae466c5908",
     "detection_reuse_test.go": "8d302bb0445091193aba2b2b92103979febf69e6b03165d8a643b520fa3cad06",
-    "detection_expression_test.go": "34b2e4acfe6b6cc4245478987d04abf0619ddb44099e5d2f9d4c4eadb8dcf0f3"
+    "detection_expression_test.go": "34b2e4acfe6b6cc4245478987d04abf0619ddb44099e5d2f9d4c4eadb8dcf0f3",
+    "detection.go": "827e21f59943a5cfc088835b487a6e9a6c970cea50a0dffc831a660f4e61d623",
+    "detection_key_type_test.go": "5341ecc8258e43436ae0ca732fc317ccbd6986e7e9a3cc7b8ca74dee6578d89e"
   },
   "capabilities": [
     {
