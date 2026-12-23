@@ -500,8 +500,8 @@ func parseCorrelation(document orderedMap, budgets ...*parseBudget) (*Correlatio
 	}
 	switch c.Type {
 	case CorrelationTemporal, CorrelationTemporalOrdered:
-		if len(c.Conditions) > 1 {
-			fail("a temporal correlation takes at most one condition")
+		if len(c.Conditions) > 2 {
+			fail("a condition holds one comparison, or two for a range")
 		}
 	default:
 		if len(c.Conditions) == 0 {
