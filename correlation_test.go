@@ -1,10 +1,72 @@
 package sigma
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
 )
+
+func TestTemporalCorrelationConditionRangeAcrossFileAPIs(t *testing.T) {
+	const base = `
+---
+name: event
+logsource: {category: test}
+detection:
+    selection: {field: value}
+    condition: selection
+`
+	for _, typ := range []string{"temporal", "temporal_ordered"} {
+		t.Run(typ, func(t *testing.T) {
+			makeInput := func(condition string) string {
+				return "title: c\ncorrelation:\n    type: " + typ + "\n    rules: [event]\n    timespan: 5m\n    condition:\n" + condition + base
+			}
+			apis := map[string]func(string) ([]string, int, []CorrelationCondition){
+				"ExtractFile": func(s string) ([]string, int, []CorrelationCondition) {
+					f := ExtractFile(s)
+					if len(f.Correlations) == 0 {
+						return f.Errors, 0, nil
+					}
+					return f.Errors, len(f.Correlations), f.Correlations[0].Conditions
+				},
+				"ExtractFileContext": func(s string) ([]string, int, []CorrelationCondition) {
+					f := ExtractFileContext(context.Background(), s)
+					if len(f.Correlations) == 0 {
+						return f.Errors, 0, nil
+					}
+					return f.Errors, len(f.Correlations), f.Correlations[0].Conditions
+				},
+				"ExtractFileV2": func(s string) ([]string, int, []CorrelationCondition) {
+					f := ExtractFileV2(s)
+					if len(f.Correlations) == 0 {
+						return f.Errors, 0, nil
+					}
+					return f.Errors, len(f.Correlations), f.Correlations[0].Conditions
+				},
+				"ExtractFileV2Context": func(s string) ([]string, int, []CorrelationCondition) {
+					f := ExtractFileV2Context(context.Background(), s)
+					if len(f.Correlations) == 0 {
+						return f.Errors, 0, nil
+					}
+					return f.Errors, len(f.Correlations), f.Correlations[0].Conditions
+				},
+			}
+			want := []CorrelationCondition{{Operator: "gt", Value: 1, NumberText: "1"}, {Operator: "lte", Value: 2, NumberText: "2"}}
+			for api, extract := range apis {
+				t.Run(api, func(t *testing.T) {
+					errs, count, conditions := extract(makeInput("        gt: 1\n        lte: 2\n"))
+					if len(errs) != 0 || count != 1 || !slices.Equal(conditions, want) {
+						t.Fatalf("got errors %v and %d correlations with conditions %+v, want one correlation with ordered conditions %+v", errs, count, conditions, want)
+					}
+					errs, count, _ = extract(makeInput("        gt: 0\n        gte: 1\n        lte: 2\n"))
+					if len(errs) == 0 || count != 0 {
+						t.Fatalf("three comparisons should fail, got errors %v and %d correlations", errs, count)
+					}
+				})
+			}
+		})
+	}
+}
 
 // The chained example of the Sigma correlation specification: a
 // temporal_ordered correlation over an event_count correlation and a rule.

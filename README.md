@@ -176,6 +176,12 @@ event field names need not occur in detection predicates. Name collisions and
 invalid aliases return file-level `Errors` with no `Rules` or `Correlations` in
 both legacy and V2 file APIs. These checks do not execute correlations.
 
+Temporal and ordered temporal correlations preserve one comparison or a
+two-comparison range from `condition` in source order. The formal Sigma
+correlation specification defines the two entries as an AND range. The parser
+retains their numeric text and does not evaluate whether the range is
+satisfiable or execute the correlation.
+
 For correlation `value_count`, `condition.field: [User]` has the same field
 identity as scalar `User`. The existing `ExtractFile` and `ExtractFileContext`
 reject multi-field lists with `Errors` and no `Rules` or `Correlations`, so

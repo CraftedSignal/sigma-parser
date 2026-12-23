@@ -5,7 +5,7 @@
     "go.mod"
   ],
   "evidence_files": {
-    "README.md": "87f567c9cf7d53184bc385e4282f55f0192cfceb3241a10200fdd35bd5468951",
+    "README.md": "a8fba4974e788fa9db7f680f13a5a6d45399dbc6a6e5c545963a08498e2e870a",
     "boolean_semantics_test.go": "32f8b5efce61ea76f5e92d418180d597f95bcebc9a025d5e41f2127050c0ff4c",
     "resource_limits_test.go": "19a779d28ed327d1244568eb8f078327e9f81c8f2d169749a21b7f4e31370aaf",
     "condition_structural_differential_test.go": "bb96469f2bc80e26db2ed000ccdcdac36e0d5e1e81b92e4ed8ca0a522593586e",
@@ -30,7 +30,7 @@
     "testdata/differential/modifier_result_types.json": "aeb99159838fe8974e09735d49050b8675a6d394a2e7eb6fda37cf435d01a8cf",
     "testdata/differential/pysigma_reference.py": "d17025fc17a9170fb2e24b64d6e7eea9639a1054e4f06598f5aa34b3ab22b1fa",
     ".github/scripts/check-pysigma-result.py": "8f420cf8e741c4cda3d3e01cab50d9cd38bc438e9b04059cc9d7f3bbbe79a1f3",
-    "correlation.go": "24d627b10219c9caf8ce072b22d027073d16f883197c00a3c69fdc336ebbf30b",
+    "correlation.go": "706156dca540911b8808b9f09e86d71228cc3e2d9ea19b90427c2c73f065ab94",
     "correlation_name_identity_test.go": "6f9ca6bacb1ee1ca0be499a3dc68c7577c8fae6988dea3fdfe651f8bc38417dd",
     "docs/FUZZING.md": "c93cbd58d844e72a1da3494f4cb98d9bb1c954e44f86d9dd4359554c5c6dd21c",
     "robustness_recovery_test.go": "dc2433bc1430161d37e45bbcdf3aa32ac378c64018f9a9f0ed47b398c05773a9",
@@ -48,7 +48,8 @@
     "detection_reuse_test.go": "8d302bb0445091193aba2b2b92103979febf69e6b03165d8a643b520fa3cad06",
     "detection_expression_test.go": "34b2e4acfe6b6cc4245478987d04abf0619ddb44099e5d2f9d4c4eadb8dcf0f3",
     "detection.go": "827e21f59943a5cfc088835b487a6e9a6c970cea50a0dffc831a660f4e61d623",
-    "detection_key_type_test.go": "5341ecc8258e43436ae0ca732fc317ccbd6986e7e9a3cc7b8ca74dee6578d89e"
+    "detection_key_type_test.go": "5341ecc8258e43436ae0ca732fc317ccbd6986e7e9a3cc7b8ca74dee6578d89e",
+    "correlation_test.go": "25c81defcbc63009a991c5c63c00e7802257c280e6ba6d088fe74c7b07f763d1"
   },
   "capabilities": [
     {
@@ -87,7 +88,7 @@
       "id": "sigma.correlation-aggregation",
       "contract": "Aggregation and correlation metadata are supported, with V2 preserving multifield value_count and integer percentile options without executing correlation semantics. Explicit names uniquely identify distinct directly referenced target identities per correlation, independent of aliases or ID-authored references; repeated target occurrences retain identity and multiplicity. Required type and timespan values and recognized correlation syntax keys require authored YAML text provenance; validation does not execute correlation semantics. Present legacy detection.timeframe keys and values require authored YAML string provenance for the winning entry; accepted text is retained without full duration validation.",
       "declared_status": "partial",
-      "doc_ref": "README.md:157-212; README.md:106-111",
+      "doc_ref": "README.md:157-220; README.md:106-111",
       "evidence": [
         {
           "path": "resource_limits_test.go",
@@ -133,6 +134,11 @@
           "path": "timeframe_type_test.go",
           "symbol": "TestTimeframeSourceKeysAliasesAndMergeWinners",
           "what_it_asserts": "Finite authored key and value tags, aliases and merge-winning entries reject nontext provenance and retain valid strings; separate public near and collection tests cover atomic failure and temporal projection."
+        },
+        {
+          "path": "correlation_test.go",
+          "symbol": "TestTemporalCorrelationConditionRangeAcrossFileAPIs",
+          "what_it_asserts": "Temporal and temporal_ordered correlations preserve one or two ordered numeric comparisons, with exact NumberText, through all four public file APIs; three comparisons remain rejected. This is structural projection evidence, not correlation execution."
         }
       ],
       "evidence_strength": [
@@ -141,7 +147,7 @@
         "syntax",
         "robustness"
       ],
-      "remaining_gap": "Finite naming and target-identity expectations establish this bounded reference-binding domain; they do not establish count, near, value_count tuple interpretation, percentile calculation or temporal execution. README leaves execution and percentile range validation downstream."
+      "remaining_gap": "Static threshold projection for temporal correlations is asserted, including the specification-defined two-comparison range. These checks do not establish count interpretation, window boundaries, event ordering, range satisfiability, or temporal execution; metric tuple and percentile calculation remain downstream."
     },
     {
       "id": "sigma.transforms-global-filters",
