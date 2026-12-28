@@ -283,6 +283,13 @@ detection results inside `File` and `FileV2`; semantic JSON uses
 and invalid conditions set it; unused malformed selectors, warnings, and errors
 confined to aggregation do not. `Errors` must still be checked for overall rule
 validity; a false flag only describes detection-predicate completeness.
+`DetectionKeyTypesRejected` is a separate positive fact: true means at least one
+selector key was rejected because its YAML tag was non-string or its merged key
+tags were ambiguous. False means this specific rejection was not produced; it
+does not establish source validity or predicate completeness. The fact is
+available on `ParseResult` and `SemanticQuery`, and remains per-rule in `File`
+and `FileV2`. Semantic JSON uses `detection_key_types_rejected`. The producer
+sets it only in `resolveDetectionItems` at the selector key-tag check.
 `Conditions` and `SemanticDetection.Conditions` are legacy flat projections;
 their `LogicalOp` fields cannot reconstruct arbitrary grouping. Use the root
 `Expression` for the whole predicate and each `SemanticDetection.Expression`

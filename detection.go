@@ -12,14 +12,16 @@ type detectionItem struct {
 
 // resolveDetectionItems resolves every search identifier of a detection block
 // (everything except "condition" and "timeframe").
-func resolveDetectionItems(detection orderedMap, budgets ...*parseBudget) (map[string]*detectionItem, []string) {
+func resolveDetectionItems(detection orderedMap, budgets ...*parseBudget) (map[string]*detectionItem, []string, bool) {
 	b := budgetFrom(budgets)
 	b.node(len(detection))
 	items := make(map[string]*detectionItem)
 	var errors []string
+	detectionKeyTypesRejected := false
 	for _, entry := range detection {
 		b.step(1)
 		if entry.keyTag != "!!str" || entry.keyTagConflict {
+			detectionKeyTypesRejected = true
 			errors = append(errors, b.formatError("detection selector %q must be an unambiguous YAML string", entry.key))
 			continue
 		}
@@ -30,7 +32,7 @@ func resolveDetectionItems(detection orderedMap, budgets ...*parseBudget) (map[s
 		items[entry.key] = item
 		errors = append(errors, errs...)
 	}
-	return items, errors
+	return items, errors, detectionKeyTypesRejected
 }
 
 // resolveDetectionEntry resolves one search identifier: a map of fields

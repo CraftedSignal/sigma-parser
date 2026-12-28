@@ -33,6 +33,10 @@ type SemanticQuery struct {
 	Timeframe                string                       `json:"timeframe,omitempty"`
 	Aggregations             []string                     `json:"aggregations,omitempty"`
 	MultipleConditionStrings bool                         `json:"multiple_condition_strings,omitempty"`
+
+	// DetectionKeyTypesRejected reports the specific native selector-key type
+	// rejection fact; false does not establish overall source validity.
+	DetectionKeyTypesRejected bool `json:"detection_key_types_rejected,omitempty"`
 }
 
 // SemanticExpression is the resolved condition-bearing Sigma expression tree.
@@ -129,22 +133,23 @@ func semanticFromExtractionMode(result *ParseResult, owned bool, b *parseBudget)
 		expression = semanticExpressionFromParseExpression(result.Expression, b)
 	}
 	return &SemanticQuery{
-		Conditions:           cloneSemanticConditions(result.Conditions, b),
-		Expression:           expression,
-		ExpressionIncomplete: result.ExpressionIncomplete,
-		GroupByFields:        cloneSemanticStrings(result.GroupByFields, b),
-		ComputedFields:       cloneSemanticStringMap(result.ComputedFields, b),
-		Commands:             cloneSemanticStrings(result.Commands, b),
-		Joins:                semanticJoinsFromParseJoins(result.Joins),
-		Errors:               cloneSemanticStrings(result.Errors, b),
-		Warnings:             cloneSemanticStrings(result.Warnings, b),
-		LogSource:            cloneSemanticLogSource(result.LogSource),
-		Level:                result.Level,
-		Status:               result.Status,
-		Title:                result.Title,
-		Tags:                 cloneSemanticStrings(result.Tags, b),
-		Scope:                cloneSemanticStrings(result.Scope, b),
-		Timeframe:            result.Timeframe,
+		Conditions:                cloneSemanticConditions(result.Conditions, b),
+		Expression:                expression,
+		ExpressionIncomplete:      result.ExpressionIncomplete,
+		DetectionKeyTypesRejected: result.DetectionKeyTypesRejected,
+		GroupByFields:             cloneSemanticStrings(result.GroupByFields, b),
+		ComputedFields:            cloneSemanticStringMap(result.ComputedFields, b),
+		Commands:                  cloneSemanticStrings(result.Commands, b),
+		Joins:                     semanticJoinsFromParseJoins(result.Joins),
+		Errors:                    cloneSemanticStrings(result.Errors, b),
+		Warnings:                  cloneSemanticStrings(result.Warnings, b),
+		LogSource:                 cloneSemanticLogSource(result.LogSource),
+		Level:                     result.Level,
+		Status:                    result.Status,
+		Title:                     result.Title,
+		Tags:                      cloneSemanticStrings(result.Tags, b),
+		Scope:                     cloneSemanticStrings(result.Scope, b),
+		Timeframe:                 result.Timeframe,
 	}
 }
 
