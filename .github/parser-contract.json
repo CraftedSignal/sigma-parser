@@ -5,7 +5,7 @@
     "go.mod"
   ],
   "evidence_files": {
-    "README.md": "a8fba4974e788fa9db7f680f13a5a6d45399dbc6a6e5c545963a08498e2e870a",
+    "README.md": "25426f9826a40a612f7221be00635baaefb47873b4d1744269360ccb1dfc732d",
     "boolean_semantics_test.go": "32f8b5efce61ea76f5e92d418180d597f95bcebc9a025d5e41f2127050c0ff4c",
     "resource_limits_test.go": "19a779d28ed327d1244568eb8f078327e9f81c8f2d169749a21b7f4e31370aaf",
     "condition_structural_differential_test.go": "bb96469f2bc80e26db2ed000ccdcdac36e0d5e1e81b92e4ed8ca0a522593586e",
@@ -43,12 +43,13 @@
     "condition_list_types_test.go": "a67cfeb2642d9f0885692c86354dadf27dab3b2cb9735383f180d21f886938e8",
     "compatibility_report_test.go": "7c50885f6727c216dbd1ddaf137fe8b2e62384ad811b3dae5a167fd938a26999",
     ".github/real-query-corpus.json": "aa7f982f8a28f33aa95e3ae21d1905aa2283138a569f3d01c46b6ec657ece337",
-    "extractor.go": "8be1f9376f09a6e080d8de338c7b22fd9b967ca05c4c06d6fa304a5891f31039",
-    "semantic.go": "3fa6046ddac98d703fc0b60ad519d991ea3b1ad3ce0937d63fcb29ae466c5908",
+    "extractor.go": "32c82d0332e3bc03f369136e8e9fa70e407b7b52e1060f2f6d819ac8e20ae6f7",
+    "semantic.go": "c10edaa10cd6998fd02cc1a5f06bf25139dda427c0e4940aba39b589c1d56db4",
     "detection_reuse_test.go": "8d302bb0445091193aba2b2b92103979febf69e6b03165d8a643b520fa3cad06",
     "detection_expression_test.go": "34b2e4acfe6b6cc4245478987d04abf0619ddb44099e5d2f9d4c4eadb8dcf0f3",
-    "detection.go": "827e21f59943a5cfc088835b487a6e9a6c970cea50a0dffc831a660f4e61d623",
+    "detection.go": "1a2914dab82763ecc3353693230e51ef79e9511696da58e929b18e83e11849b0",
     "detection_key_type_test.go": "5341ecc8258e43436ae0ca732fc317ccbd6986e7e9a3cc7b8ca74dee6578d89e",
+    "detection_key_type_fact_test.go": "1496c9aa18ee2022514e7cbb66a129289c5bc2b20d706f8d5ab151c0c3588b85",
     "correlation_test.go": "25c81defcbc63009a991c5c63c00e7802257c280e6ba6d088fe74c7b07f763d1"
   },
   "capabilities": [
@@ -220,9 +221,9 @@
     },
     {
       "id": "sigma.completeness",
-      "contract": "Consumers must inspect Errors and ExpressionIncomplete before treating a recovered predicate as authoritative, and flat projections can lose grouping. Winning detection and condition keys, detection field keys, condition strings, and string list items retain authored YAML text provenance; condition sequences require YAML sequence provenance.",
+      "contract": "Consumers must inspect Errors and ExpressionIncomplete before treating a recovered predicate as authoritative, and flat projections can lose grouping. Winning detection and condition keys, detection field keys, condition strings, and string list items retain authored YAML text provenance; condition sequences require YAML sequence provenance. DetectionKeyTypesRejected is a separate positive fact set only when resolveDetectionItems rejects a selector key for a non-string YAML tag or ambiguous merged key tags; false does not establish source validity or predicate completeness. It is exposed on ParseResult and SemanticQuery and remains per-rule in File and FileV2.",
       "declared_status": "partial",
-      "doc_ref": "README.md:247-269; README.md:380-382; README.md:106-115",
+      "doc_ref": "README.md:275-301; README.md:380-382; README.md:106-115",
       "evidence": [
         {
           "path": "condition_structural_differential_test.go",
@@ -243,6 +244,21 @@
           "path": "condition_list_types_test.go",
           "symbol": "TestDetectionConditionSourcePublicRegression",
           "what_it_asserts": "Public scalar, list, detection-key and condition-key binary regressions reject source promotion; quoted controls preserve independently expected fields and values. Additional finite alias, merge, collection and compatibility tests cover the same boundary."
+        },
+        {
+          "path": "detection_key_type_fact_test.go",
+          "symbol": "TestDetectionKeyTypesRejectedFactDirectAliasesAndMerges",
+          "what_it_asserts": "Direct Boolean, numeric and null selector keys, aliases, merged typed-key conflicts, and string controls expose the specific positive rejection fact without changing existing condition outcomes; JSON uses the optional boolean field."
+        },
+        {
+          "path": "detection_key_type_fact_test.go",
+          "symbol": "TestDetectionKeyTypesRejectedFactAggregatesRulesAndFiles",
+          "what_it_asserts": "Collection extraction and semantic results OR the selector-key fact across invalid-first and invalid-later rules, while File and FileV2 retain it per rule."
+        },
+        {
+          "path": "detection_key_type_fact_test.go",
+          "symbol": "TestDetectionKeyTypesRejectedFactContextAndAtomicFailures",
+          "what_it_asserts": "Context entry points preserve the fact for selector rejection; canceled and resource-aborted outputs stay atomic and omit the positive fact."
         },
         {
           "path": "detection_reuse_test.go",

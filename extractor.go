@@ -74,20 +74,21 @@ func extractConditionsInternal(yamlContent string, budgets ...*parseBudget) *Par
 }
 
 type ruleResolution struct {
-	rule               *sigmaRule
-	items              map[string]*detectionItem
-	condition          condNode
-	aggregations       []string
-	multipleConditions bool
-	acquisitionErrors  []string
-	conditionErrors    []string
+	rule                      *sigmaRule
+	items                     map[string]*detectionItem
+	condition                 condNode
+	aggregations              []string
+	multipleConditions        bool
+	detectionKeyTypesRejected bool
+	acquisitionErrors         []string
+	conditionErrors           []string
 }
 
 func resolveRule(rule *sigmaRule, b *parseBudget) ruleResolution {
-	items, errs := resolveDetectionItems(rule.Detection, b)
+	items, errs, detectionKeyTypesRejected := resolveDetectionItems(rule.Detection, b)
 	condition, _ := rule.Detection.get("condition")
 	ast, aggregations, multiple, conditionErrors := parseDetectionCondition(condition, b)
-	return ruleResolution{rule: rule, items: items, condition: ast, aggregations: aggregations, multipleConditions: multiple, acquisitionErrors: errs, conditionErrors: conditionErrors}
+	return ruleResolution{rule: rule, items: items, condition: ast, aggregations: aggregations, multipleConditions: multiple, detectionKeyTypesRejected: detectionKeyTypesRejected, acquisitionErrors: errs, conditionErrors: conditionErrors}
 }
 
 func extractConditionsFromRules(rules []*sigmaRule, budgets ...*parseBudget) *ParseResult {
@@ -121,6 +122,7 @@ func extractConditionsFromRulesOwned(rules []*sigmaRule, capture *[]ruleResoluti
 		next := extract(rule)
 		expressions = append(expressions, next.Expression)
 		result.ExpressionIncomplete = result.ExpressionIncomplete || next.ExpressionIncomplete
+		result.DetectionKeyTypesRejected = result.DetectionKeyTypesRejected || next.DetectionKeyTypesRejected
 		if rule.LogSource != rules[0].LogSource {
 			result.LogSource = nil
 		}
@@ -188,6 +190,7 @@ func extractRuleResolved(rule *sigmaRule, b *parseBudget) (*ParseResult, ruleRes
 	// Phase 2: Resolve detection items
 	outcome := resolveRule(rule, b)
 	items, ast, aggExprs, multipleConditions, conditionErrs := outcome.items, outcome.condition, outcome.aggregations, outcome.multipleConditions, outcome.conditionErrors
+	result.DetectionKeyTypesRejected = outcome.detectionKeyTypesRejected
 	result.Errors = append(result.Errors, outcome.acquisitionErrors...)
 
 	// Phase 3: Parse condition expression

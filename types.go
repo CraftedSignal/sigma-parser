@@ -65,6 +65,10 @@ type ParseResult struct {
 	Tags      []string   // MITRE ATT&CK tags and other tags
 	Scope     []string   // Intended applicability scopes for the rule
 	Timeframe string     // Detection timeframe, e.g. "5m"
+
+	// DetectionKeyTypesRejected means at least one detection selector key was
+	// rejected for a non-string YAML tag or an ambiguous merged key tag.
+	DetectionKeyTypesRejected bool `json:"detection_key_types_rejected,omitempty"`
 }
 
 // ExpressionKind identifies a node in a Sigma detection expression tree.
